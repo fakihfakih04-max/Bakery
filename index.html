@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>SIF Bread Sales</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;font-family:Arial,Tahoma,sans-serif;color:#172326}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:12px 14px;cursor:pointer}
+.top{background:#0f766e;color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:10}.top h1{margin:0;font-size:21px}.top small{opacity:.85}
+.wrap{max-width:900px;margin:auto;padding:14px 12px 90px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:#fff;border-radius:16px;padding:15px;box-shadow:0 2px 10px #0000000b;margin-bottom:12px}
+.stat b{display:block;font-size:23px;margin-top:5px}.muted{color:#718083;font-size:13px}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.primary{background:#0f766e;color:white}.dark{background:#172326;color:white}.light{background:#e7eeee}.danger{background:#fee2e2;color:#991b1b}
+input,select{width:100%;padding:12px;border:1px solid #d7e0e0;border-radius:11px;background:#fff;outline:none;margin-top:5px}
+label{font-size:13px;color:#526164;display:block;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;display:grid;grid-template-columns:repeat(4,1fr);z-index:20}.tabs button{background:white;border-radius:0;font-size:12px;padding:11px 5px}.tabs .active{color:#0f766e;font-weight:bold}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid #edf1f1;text-align:right}th{color:#617073}
+.total{font-size:20px;font-weight:bold}.barcode{font-family:monospace;direction:ltr;text-align:right}
+.hidden{display:none!important}.pill{background:#e6f5f2;color:#0f766e;padding:5px 8px;border-radius:20px;font-size:12px}
+.invoice-head{text-align:center}.invoice-head h2{margin:4px 0}.invoice-box{border:1px dashed #aaa;padding:10px;margin-top:10px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.actions{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header class="top"><h1>🥖 SIF Bread Sales</h1><small>نظام بيع وتوزيع الخبز</small></header>
+
+<main class="wrap">
+<section id="home">
+  <div class="grid">
+    <div class="card stat"><span class="muted">مبيعات اليوم</span><b id="todaySales">$0.00</b></div>
+    <div class="card stat"><span class="muted">عدد الفواتير</span><b id="todayInvoices">0</b></div>
+    <div class="card stat"><span class="muted">كاش</span><b id="todayCash">$0.00</b></div>
+    <div class="card stat"><span class="muted">على الحساب</span><b id="todayCredit">$0.00</b></div>
+  </div>
+  <div class="card"><h3>⚡ اختصارات</h3><div class="actions">
+    <button class="primary" onclick="show('sale')">🧾 فاتورة جديدة</button>
+    <button class="light" onclick="show('products')">🥖 المنتجات</button>
+    <button class="light" onclick="show('customers')">👥 الزبائن</button>
+    <button class="light" onclick="show('invoices')">📋 سجل المبيعات</button>
+    <button class="light" onclick="show('orders')">🧾 طلبات اليوم</button>
+    <button class="light" onclick="show('payments')">💵 دفعات الزبائن</button>
+    <button class="light" onclick="show('inventory')">📦 المخزون</button>
+    <button class="light" onclick="show('settings')">💱 سعر الصرف: <span id="rateHome">89,500</span> ل.ل</button>
+    <button class="light" onclick="show('route')">🚚 توزيع اليوم</button>
+    <button class="light" onclick="show('dailyReport')">📊 تقرير نهاية اليوم</button>
+  </div></div>
+</section>
+
+<section id="sale" class="hidden">
+  <div class="card"><h3>🧾 فاتورة جديدة</h3>
+    <label>الزبون<select id="saleCustomer"></select></label>
+    <label>Barcode
+      <div class="row"><input id="barcodeInput" class="barcode" inputmode="numeric" placeholder="امسح أو اكتب الباركود"><button class="primary" onclick="addBarcode()">إضافة</button></div>
+    </label>
+    <label>بحث باسم المنتج
+      <input id="saleSearch" placeholder="اكتب اسم الخبز..." oninput="renderSaleProducts()">
+    </label>
+    <div id="saleProducts" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px"></div>
+    <div class="row"><button class="primary" onclick="scanBarcode()">📷 مسح Barcode بالكاميرا</button><button class="light" onclick="clearCart()">🗑️ تفريغ</button></div>
+    <div class="muted" style="margin-top:8px">يمكنك اختيار المنتج بالاسم أو استخدام الباركود. كل المنتجات تظهر عند فتح الفاتورة.</div>
+  </div>
+  <div class="card">
+    <div id="cartEmpty" class="muted">لم تتم إضافة منتجات بعد.</div>
+    <table id="cartTable" class="hidden"><thead><tr><th>Barcode</th><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody></tbody></table>
+    <div class="row" style="margin-top:12px"><span class="total">الإجمالي</span><span class="total"><span id="cartTotalLBP">0 ل.ل</span><br><small id="cartTotal">$0.00</small></span></div>
+    <div class="actions" style="margin-top:12px"><button class="primary" onclick="saveInvoice('cash')">💵 حفظ كاش</button><button class="dark" onclick="saveInvoice('credit')">📒 على الحساب</button></div>
+  </div>
+</section>
+
+<section id="products" class="hidden">
+  <div class="card"><h3>🥖 منتجات الخبز</h3>
+    <div class="row"><input id="pSearch" placeholder="بحث بالاسم أو الباركود" oninput="renderProducts()"><button class="primary" onclick="openProductForm()">＋ إضافة</button></div>
+  </div>
+  <div id="productList"></div>
+</section>
+
+<section id="customers" class="hidden">
+  <div class="card"><h3>👥 الزبائن</h3>
+    <div class="row"><input id="cSearch" placeholder="بحث عن زبون" oninput="renderCustomers()"><button class="primary" onclick="openCustomerForm()">＋ إضافة</button></div>
+  </div><div id="customerList"></div>
+</section>
+
+
+<section id="orders" class="hidden">
+  <div class="card">
+    <h3>🧾 طلبات اليوم</h3>
+    <p class="muted">تظهر هنا طلبات تاريخ اليوم فقط.</p>
+    <div class="row">
+      <input id="orderSearch" placeholder="بحث برقم الطلب أو اسم الزبون" oninput="renderOrders()">
+      <button class="primary" onclick="show('sale')">＋ طلب جديد</button>
+    </div>
+  </div>
+  <div id="ordersList"></div>
+</section>
+<section id="invoices" class="hidden">
+  <div class="card"><h3>📋 سجل المبيعات</h3>
+    <div class="row">
+      <input id="invoiceSearch" placeholder="بحث برقم الفاتورة أو اسم الزبون" oninput="renderInvoices()">
+      <input id="invoiceDate" type="date" onchange="renderInvoices()">
+    </div>
+    <div id="invoiceList" style="margin-top:10px"></div>
+  </div>
+</section>
+
+
+<section id="route" class="hidden">
+  <div class="card">
+    <h3>🚚 توزيع اليوم</h3>
+    <div class="grid">
+      <div class="stat"><span class="muted">زبائن اليوم</span><b id="routeCustomers">0</b></div>
+      <div class="stat"><span class="muted">تم التسليم</span><b id="routeDelivered">0</b></div>
+      <div class="stat"><span class="muted">قيد التوزيع</span><b id="routePending">0</b></div>
+      <div class="stat"><span class="muted">مبيعات اليوم</span><b id="routeSales">$0</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <input id="routeSearch" placeholder="بحث عن زبون أو منطقة" oninput="renderRoute()">
+      <button class="primary" onclick="openCustomerForm()">＋ زبون</button>
+    </div>
+  </div>
+  <div id="routeList"></div>
+</section>
+
+<section id="dailyReport" class="hidden">
+  <div class="card">
+    <h3>📊 تقرير نهاية اليوم</h3>
+    <label>التاريخ<input id="reportDate" type="date" onchange="renderDailyReport()"></label>
+  </div>
+  <div class="grid">
+    <div class="card stat"><span class="muted">إجمالي المبيعات</span><b id="repTotalLBP">0 ل.ل</b><small id="repTotalUSD">$0.00</small></div>
+    <div class="card stat"><span class="muted">كاش</span><b id="repCashLBP">0 ل.ل</b><small id="repCashUSD">$0.00</small></div>
+    <div class="card stat"><span class="muted">على الحساب</span><b id="repCreditLBP">0 ل.ل</b><small id="repCreditUSD">$0.00</small></div>
+    <div class="card stat"><span class="muted">عدد الفواتير</span><b id="repInvoices">0</b></div>
+  </div>
+  <div class="card">
+    <h3>🥖 الكميات المباعة</h3>
+    <div id="repProducts"></div>
+  </div>
+  <div class="card">
+    <h3>🚚 حالة التوزيع</h3>
+    <div class="grid">
+      <div class="stat"><span class="muted">تم التسليم</span><b id="repDelivered">0</b></div>
+      <div class="stat"><span class="muted">قيد التوزيع</span><b id="repPending">0</b></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="primary" onclick="printDailyReport()">🖨️ طباعة التقرير</button>
+    <button class="light" onclick="whatsappDailyReport()">📲 إرسال WhatsApp</button>
+  </div>
+</section>
+
+<section id="payments" class="hidden">
+  <div class="card">
+    <h3>💵 دفعات الزبائن</h3>
+    <div class="grid">
+      <div class="stat"><span class="muted">إجمالي أرصدة الزبائن</span><b id="payTotalBalance">0 ل.ل</b></div>
+      <div class="stat"><span class="muted">دفعات اليوم</span><b id="payToday">0 ل.ل</b></div>
+    </div>
+    <button class="primary" onclick="openPaymentForm()">＋ تسجيل دفعة</button>
+  </div>
+  <div class="card">
+    <input id="paymentSearch" placeholder="بحث باسم الزبون" oninput="renderPayments()">
+  </div>
+  <div id="paymentsList"></div>
+</section>
+
+<section id="inventory" class="hidden">
+  <div class="card">
+    <h3>📦 مخزون الخبز</h3>
+    <div class="grid">
+      <div class="stat"><span class="muted">عدد المنتجات</span><b id="invProducts">0</b></div>
+      <div class="stat"><span class="muted">إجمالي الكمية</span><b id="invQty">0</b></div>
+      <div class="stat"><span class="muted">منخفض المخزون</span><b id="invLow">0</b></div>
+    </div>
+    <div class="row">
+      <input id="stockSearch" placeholder="بحث بالاسم أو Barcode" oninput="renderInventory()">
+      <button class="primary" onclick="openStockForm()">＋ إدخال مخزون</button>
+    </div>
+  </div>
+  <div id="inventoryList"></div>
+</section>
+<section id="settings" class="hidden">
+ <div class="card"><h3>⚙️ الإعدادات</h3>
+  <label>اسم البائع / شركة الخبز<input id="sellerName" placeholder="مثال: محمد لبيع وتوزيع الخبز"></label>
+  <label>اسم المحل / المخبز<input id="shopName" value="SIF Bread Sales"></label>
+  <label>هاتف البائع<input id="shopPhone" placeholder="+961..."></label>
+  <label>العنوان<input id="shopAddress" placeholder="المنطقة - الشارع"></label>
+  <label>رقم إضافي / WhatsApp<input id="shopWhatsApp" placeholder="+961..."></label>
+  <label>سعر الصرف
+    <div class="row"><input id="exchangeRate" type="number" value="89500" min="1"><span style="max-width:110px;padding:12px 4px">ل.ل / $1</span></div>
+  </label>
+  <label>حجم طباعة POS<select id="paper"><option selected>80mm</option><option>58mm</option></select></label>
+  <label>IP طابعة Wi‑Fi<input id="printerIP" placeholder="مثال: 192.168.1.100" inputmode="decimal"></label>
+  <label>Port الطابعة<input id="printerPort" type="number" value="9100"></label>
+  <div class="actions">
+    <button class="primary" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+    <button class="light" onclick="testPrinter()">🖨️ Test Print</button>
+  </div>
+  <p class="muted">للطباعة المباشرة من المتصفح يجب أن تسمح الطابعة بالاتصال الشبكي/ESC‑POS. إذا كان المتصفح يمنع الاتصال المباشر، سنربطها لاحقاً عبر Android Printer Bridge.</p>
+  <p class="muted">🖨️ حجم الفاتورة: 80mm POS. الطباعة من المتصفح جاهزة لطابعة حرارية 80mm، ويمكن ربطها لاحقاً بطابعة ESC/POS Wi‑Fi للطباعة المباشرة.</p>
+ </div>
+</section>
+</main>
+
+<nav class="tabs">
+<button class="active" onclick="show('home',this)">🏠<br>الرئيسية</button>
+<button onclick="show('sale',this)">🧾<br>بيع</button>
+<button onclick="show('customers',this)">👥<br>زبائن</button>
+<button onclick="show('route',this)">🚚<br>توزيع</button>
+<button onclick="show('orders',this)">🧾<br>طلبات</button>
+<button onclick="show('payments',this)">💵<br>دفعات</button>
+<button onclick="show('inventory',this)">📦<br>مخزون</button>
+<button onclick="show('dailyReport',this)">📊<br>تقرير</button>
+<button onclick="show('settings',this)">⚙️<br>إعدادات</button>
+</nav>
+
+<div id="modal" class="hidden"></div>
+
+<script>
+const KEY='sff_bread_v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{
+ products:[
+  {id:1,name:'خبز عربي',barcode:'5280001234567',price:2,unit:'ربطة'},
+  {id:2,name:'خبز صاج',barcode:'5280001234574',price:2.5,unit:'ربطة'},
+  {id:3,name:'خبز إفرنجي',barcode:'5280001234581',price:3,unit:'ربطة'}
+ ],
+ customers:[{id:1,name:'زبون نقدي',phone:'',balance:0}],
+ invoices:[],settings:{shop:'SIF Bread Sales',seller:'',phone:'',address:'',whatsapp:'',paper:'80mm',exchangeRate:89500,printerIP:'',printerPort:9100}
+};
+let cart=[];
+if(!Array.isArray(db.payments)) db.payments=[];
+if(!Array.isArray(db.stockMoves)) db.stockMoves=[];
+db.products.forEach(p=>{if(typeof p.stock!=='number')p.stock=0;if(typeof p.minStock!=='number')p.minStock=5});
+db.customers.forEach(c=>{if(typeof c.balance!=='number')c.balance=0});
+function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
+function money(n){return '$'+Number(n||0).toFixed(2)}
+function today(){return new Date().toISOString().slice(0,10)}
+
+
+function openPaymentForm(customerId=0){
+  const opts=db.customers.filter(c=>c.id!==1).map(c=>`<option value="${c.id}" ${c.id===customerId?'selected':''}>${esc(c.name)} — الرصيد ${moneyLBP(usdToLBP(c.balance||0))}</option>`).join('');
+  modal.innerHTML=`<div class="card" style="position:fixed;inset:10% 6%;z-index:50;max-width:600px;margin:auto">
+    <h3>💵 تسجيل دفعة</h3>
+    <label>الزبون<select id="payCustomer">${opts}</select></label>
+    <label>المبلغ بالدولار<input id="payAmountUSD" type="number" min="0.01" step="0.01" placeholder="مثال 10"></label>
+    <label>المبلغ بالليرة <input id="payAmountLBP" type="number" min="1" step="1000" placeholder="مثال 895000" oninput="syncPayLBP()"></label>
+    <label>ملاحظة<input id="payNote" placeholder="دفعة حساب"></label>
+    <div class="muted">سعر الصرف: ${(Number(db.settings.exchangeRate)||89500).toLocaleString('en-US')} ل.ل / $1</div>
+    <div class="actions" style="margin-top:10px">
+      <button class="primary" onclick="savePayment()">💾 حفظ الدفعة</button>
+      <button class="light" onclick="closeModal()">إلغاء</button>
+    </div>
+  </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+  modal.classList.remove('hidden');
+}
+function syncPayLBP(){
+  const usd=Number(payAmountUSD.value)||0;
+  payAmountLBP.value=Math.round(usd*(Number(db.settings.exchangeRate)||89500));
+}
+function savePayment(){
+  const customerId=+payCustomer.value, c=db.customers.find(c=>c.id===customerId);
+  const usd=Number(payAmountUSD.value)||0, lbp=Number(payAmountLBP.value)||Math.round(usd*(Number(db.settings.exchangeRate)||89500));
+  if(!c)return alert('اختر الزبون.');
+  if(usd<=0 && lbp<=0)return alert('أدخل مبلغ الدفعة.');
+  const rate=Number(db.settings.exchangeRate)||89500;
+  const amountUSD=usd>0?usd:lbp/rate;
+  if(amountUSD>(Number(c.balance)||0)+0.00001)return alert('المبلغ أكبر من رصيد الزبون.');
+  c.balance=Math.max(0,Number(c.balance||0)-amountUSD);
+  db.payments.unshift({id:Date.now(),date:new Date().toISOString(),customerId:c.id,customer:c.name,amountUSD,amountLBP:Math.round(amountUSD*rate),note:payNote.value.trim()});
+  persist();closeModal();renderPayments();updateStats();
+  alert('تم تسجيل الدفعة. الرصيد المتبقي: '+moneyLBP(usdToLBP(c.balance)));
+}
+function renderPayments(){
+  const q=(document.getElementById('paymentSearch')?.value||'').trim().toLowerCase();
+  const rate=Number(db.settings.exchangeRate)||89500;
+  const totalBalance=db.customers.reduce((s,c)=>s+Number(c.balance||0),0);
+  const todayPaid=db.payments.filter(p=>p.date.slice(0,10)===today()).reduce((s,p)=>s+Number(p.amountUSD||0),0);
+  payTotalBalance.textContent=moneyLBP(totalBalance*rate);
+  payToday.textContent=moneyLBP(todayPaid*rate);
+  const customers=db.customers.filter(c=>c.id!==1 && (!q||c.name.toLowerCase().includes(q)));
+  paymentsList.innerHTML=customers.map(c=>{
+    const ps=db.payments.filter(p=>p.customerId===c.id).slice(0,5);
+    return `<div class="card"><div class="row">
+      <div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div></div>
+      <span class="pill">الرصيد<br>${moneyLBP(usdToLBP(c.balance||0))}<br><small>${money(c.balance||0)}</small></span>
+    </div>
+    <div class="actions" style="margin-top:9px">
+      <button class="primary" onclick="openPaymentForm(${c.id})">💵 قبض دفعة</button>
+      <button class="light" onclick="customerStatement(${c.id})">📋 كشف الحساب</button>
+    </div>
+    ${ps.length?`<div class="invoice-box"><b>آخر الدفعات</b>${ps.map(p=>`<div class="row" style="padding:4px 0"><span>${new Date(p.date).toLocaleDateString('ar-LB')}</span><span>${moneyLBP(p.amountLBP)}</span></div>`).join('')}</div>`:''}
+    </div>`;
+  }).join('')||'<div class="card muted">لا يوجد زبائن.</div>';
+}
+function routeStatusKey(customerId){return 'route_'+today()+'_'+customerId}
+function getRouteStatus(customerId){
+  return localStorage.getItem(routeStatusKey(customerId))==='delivered';
+}
+function setRouteStatus(customerId, delivered){
+  localStorage.setItem(routeStatusKey(customerId), delivered?'delivered':'pending');
+  renderRoute();
+}
+function renderRoute(){
+  const q=(document.getElementById('routeSearch')?.value||'').trim().toLowerCase();
+  const dayInvoices=db.invoices.filter(x=>x.date.slice(0,10)===today());
+  const customerIds=[...new Set(dayInvoices.map(x=>x.customerId))];
+  let customers=customerIds.map(id=>db.customers.find(c=>c.id===id)).filter(Boolean);
+  if(!customers.length) customers=db.customers.filter(c=>c.id!==1);
+
+  customers=customers.filter(c=>
+    !q || c.name.toLowerCase().includes(q) || (c.address||'').toLowerCase().includes(q)
+  );
+
+  const delivered=customers.filter(c=>getRouteStatus(c.id)).length;
+  const allCustomers=customers.length;
+  const pending=allCustomers-delivered;
+  const sales=dayInvoices.reduce((s,x)=>s+x.total,0);
+
+  routeCustomers.textContent=allCustomers;
+  routeDelivered.textContent=delivered;
+  routePending.textContent=pending;
+  routeSales.textContent=money(sales);
+
+  routeList.innerHTML=customers.map(c=>{
+    const orders=dayInvoices.filter(x=>x.customerId===c.id);
+    const total=orders.reduce((s,x)=>s+x.total,0);
+    const isDone=getRouteStatus(c.id);
+    const last=orders[0];
+    return `<div class="card">
+      <div class="row">
+        <div>
+          <b>${esc(c.name)}</b>
+          <div class="muted">${esc(c.address||'بدون عنوان')} ${c.phone?' — '+esc(c.phone):''}</div>
+          ${last?`<div class="muted">آخر طلب: ${last.number} — ${money(total)}</div>`:'<div class="muted">لا يوجد طلب اليوم</div>'}
+        </div>
+        <span class="pill">${isDone?'✅ تم التسليم':'⏳ قيد التوزيع'}</span>
+      </div>
+      <div class="actions" style="margin-top:9px">
+        <button class="${isDone?'light':'primary'}" onclick="setRouteStatus(${c.id},${!isDone})">${isDone?'↩️ إرجاع لقيد التوزيع':'✅ تم التسليم'}</button>
+        ${c.phone?`<button class="light" onclick="callCustomer('${esc(c.phone)}')">📞 اتصال</button>`:''}
+        <button class="light" onclick="newCustomerOrder(${c.id})">🧾 طلب جديد</button>
+      </div>
+    </div>`;
+  }).join('')||'<div class="card muted">لا يوجد زبائن للتوزيع اليوم.</div>';
+}
+function callCustomer(phone){ location.href='tel:'+phone.replace(/[^0-9+]/g,''); }
+function newCustomerOrder(customerId){
+  show('sale');
+  setTimeout(()=>{ if(saleCustomer) saleCustomer.value=customerId; if(typeof renderSaleProducts==='function')renderSaleProducts(); },0);
+}
+function show(id,btn){
+ document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(btn){document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active')}
+ if(id==='sale'){ fillCustomers(); renderSaleProducts(); }
+ if(id==='products') renderProducts();
+ if(id==='customers') renderCustomers();
+ if(id==='invoices'){ if(document.getElementById('invoiceDate') && !invoiceDate.value) invoiceDate.value=today(); renderInvoices(); }
+ if(id==='route') renderRoute();
+ if(id==='dailyReport'){ if(document.getElementById('reportDate') && !reportDate.value) reportDate.value=today(); renderDailyReport(); }
+ if(id==='orders') renderOrders();
+ if(id==='payments') renderPayments();
+ if(id==='inventory') renderInventory();
+ updateStats();
+}
+function updateStats(){
+ let a=db.invoices.filter(x=>x.date.slice(0,10)===today());
+ let total=a.reduce((s,x)=>s+x.total,0),cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0);
+ document.getElementById('todaySales').textContent=money(total);document.getElementById('todayInvoices').textContent=a.length;
+ document.getElementById('todayCash').textContent=money(cash);document.getElementById('todayCredit').textContent=money(total-cash);
+ const rh=document.getElementById('rateHome'); if(rh) rh.textContent=Number(db.settings.exchangeRate||89500).toLocaleString('en-US');
+}
+function fillCustomers(){
+ saleCustomer.innerHTML=db.customers.map(c=>`<option value="${c.id}">${esc(c.name)}${c.phone?' — '+esc(c.phone):''}</option>`).join('');
+}
+function renderSaleProducts(){
+  const q=(document.getElementById('saleSearch')?.value||'').trim().toLowerCase();
+  const arr=db.products.filter(p=>!q || p.name.toLowerCase().includes(q) || p.barcode.includes(q));
+  const box=document.getElementById('saleProducts');
+  if(!box)return;
+  box.innerHTML=arr.map(p=>`
+    <button class="light" style="text-align:right;min-height:68px" onclick="addProductById(${p.id})">
+      <b>${esc(p.name)}</b><br>
+      <span class="muted">${money(p.price)} / ${esc(p.unit)}</span><br>
+      <span class="muted barcode">${esc(p.barcode)}</span>
+    </button>`).join('') || '<div class="muted" style="grid-column:1/-1">لا يوجد منتج مطابق.</div>';
+}
+function addProductById(id){
+  const p=db.products.find(x=>x.id===id);
+  if(!p)return;
+  const item=cart.find(x=>x.productId===p.id);
+  if(item)item.qty++;
+  else cart.push({productId:p.id,name:p.name,barcode:p.barcode,price:p.price,qty:1});
+  renderCart();
+}
+function addBarcode(){
+ let b=barcodeInput.value.trim(); if(!b)return;
+ let p=db.products.find(x=>x.barcode===b);
+ if(!p){alert('الباركود غير موجود. أضف المنتج أولاً.');return}
+ let item=cart.find(x=>x.productId===p.id); if(item)item.qty++;else cart.push({productId:p.id,name:p.name,barcode:p.barcode,price:p.price,qty:1});
+ barcodeInput.value='';renderCart();
+}
+barcodeInput.addEventListener('keydown',e=>{if(e.key==='Enter')addBarcode()});
+function renderCart(){
+ cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
+ cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}</td><td><input style="width:70px" type="number" min="1" value="${x.qty}" onchange="cart[${i}].qty=Math.max(1,+this.value);renderCart()"></td><td>${money(x.price)}</td><td>${money(x.price*x.qty)}</td><td><button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></td></tr>`).join('');
+ const cartUSD=cart.reduce((s,x)=>s+x.price*x.qty,0);
+ cartTotal.textContent=money(cartUSD);
+ const ctl=document.getElementById('cartTotalLBP'); if(ctl) ctl.textContent=moneyLBP(usdToLBP(cartUSD));
+}
+function clearCart(){cart=[];renderCart()}
+function saveInvoice(payment){
+ if(!cart.length)return alert('أضف منتجاً أولاً.');
+ for(const it of cart){
+   const p=db.products.find(p=>p.id===it.productId);
+   if(p && Number(p.stock||0)<Number(it.qty||0)) return alert('المخزون غير كافٍ للمنتج: '+p.name+' (المتاح '+Number(p.stock||0)+')');
+ }
+ let cid=+saleCustomer.value, c=db.customers.find(x=>x.id===cid), total=cart.reduce((s,x)=>s+x.price*x.qty,0);
+ let inv={id:Date.now(),number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,items:cart.map(x=>({...x}))};
+ db.invoices.unshift(inv);
+ cart.forEach(it=>{
+   const p=db.products.find(p=>p.id===it.productId);
+   if(p){
+     const oldStock=Number(p.stock||0), q=Number(it.qty||0);
+     p.stock=Math.max(0,oldStock-q);
+     db.stockMoves.unshift({id:Date.now()+Math.random(),date:new Date().toISOString(),productId:p.id,product:p.name,type:'out',amount:q,oldStock,newStock:p.stock,note:'بيع '+inv.number});
+   }
+ });
+ if(payment==='credit'&&c)c.balance+=total;persist();cart=[];renderCart();alert('تم حفظ الفاتورة '+inv.number);show('invoices');}
+function renderProducts(){
+ let q=(pSearch.value||'').toLowerCase();let arr=db.products.filter(p=>p.name.toLowerCase().includes(q)||p.barcode.includes(q));
+ productList.innerHTML=arr.map(p=>`<div class="card"><div class="row"><div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div></div><span class="pill">${money(p.price)} / ${esc(p.unit)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editProduct(${p.id})">تعديل</button><button class="danger" onclick="deleteProduct(${p.id})">حذف</button></div></div>`).join('')||'<div class="card muted">لا يوجد منتجات.</div>';
+}
+function openProductForm(p=null){
+ let x=p||{name:'',barcode:'',price:'',unit:'ربطة'};
+ modal.innerHTML=`<div class="card" style="position:fixed;inset:12% 8% auto;z-index:50;max-width:600px;margin:auto"><h3>${p?'تعديل':'إضافة'} منتج</h3>
+ <label>اسم المنتج<input id="mName" value="${esc(x.name)}"></label><label>Barcode<input id="mBarcode" class="barcode" inputmode="numeric" value="${esc(x.barcode)}"></label>
+ <div class="row"><label>السعر<input id="mPrice" type="number" step="0.01" value="${x.price}"></label><label>الوحدة<input id="mUnit" value="${esc(x.unit)}"></label></div>
+ <div class="actions"><button class="primary" onclick="saveProduct(${p?p.id:0})">حفظ</button><button class="light" onclick="closeModal()">إلغاء</button></div></div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function saveProduct(id){
+ let name=mName.value.trim(),barcode=mBarcode.value.trim(),price=+mPrice.value,unit=mUnit.value.trim()||'ربطة';
+ if(!name||!barcode||price<0)return alert('أكمل البيانات.');
+ if(db.products.some(p=>p.barcode===barcode&&p.id!==id))return alert('هذا الباركود مستخدم لمنتج آخر.');
+ if(id){let p=db.products.find(p=>p.id===id);Object.assign(p,{name,barcode,price,unit})}else db.products.push({id:Date.now(),name,barcode,price,unit,stock:0,minStock:5});
+ persist();closeModal();renderProducts();
+}
+function editProduct(id){openProductForm(db.products.find(p=>p.id===id))}
+function deleteProduct(id){if(confirm('حذف المنتج؟')){db.products=db.products.filter(p=>p.id!==id);persist();renderProducts()}}
+function renderCustomers(){
+ let q=(cSearch.value||'').toLowerCase();let arr=db.customers.filter(c=>c.name.toLowerCase().includes(q)||c.phone.includes(q));
+ customerList.innerHTML=arr.map(c=>`<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div></div><span class="pill">الرصيد ${money(c.balance)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editCustomer(${c.id})">تعديل</button><button class="primary" onclick="customerStatement(${c.id})">كشف الحساب</button></div></div>`).join('');
+}
+function openCustomerForm(c=null){
+ let x=c||{name:'',phone:'',balance:0};
+ modal.innerHTML=`<div class="card" style="position:fixed;inset:12% 8% auto;z-index:50;max-width:600px;margin:auto"><h3>${c?'تعديل':'إضافة'} زبون</h3>
+ <label>الاسم<input id="mCName" value="${esc(x.name)}"></label><label>WhatsApp / الهاتف<input id="mCPhone" value="${esc(x.phone)}"></label>
+ <label>العنوان / المنطقة<input id="mCAddress" value="${esc(x.address||'')}"></label>
+ <div class="actions"><button class="primary" onclick="saveCustomer(${c?c.id:0})">حفظ</button><button class="light" onclick="closeModal()">إلغاء</button></div></div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function saveCustomer(id){
+ let name=mCName.value.trim(),phone=mCPhone.value.trim(),address=mCAddress.value.trim();if(!name)return alert('أدخل اسم الزبون.');
+ if(id){Object.assign(db.customers.find(c=>c.id===id),{name,phone,address})}else db.customers.push({id:Date.now(),name,phone,address,balance:0});
+ persist();closeModal();renderCustomers();
+}
+function editCustomer(id){openCustomerForm(db.customers.find(c=>c.id===id))}
+
+function renderInventory(){
+ const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
+ const arr=db.products.filter(p=>!q||p.name.toLowerCase().includes(q)||p.barcode.includes(q));
+ const low=db.products.filter(p=>Number(p.stock||0)<=Number(p.minStock||0));
+ invProducts.textContent=db.products.length;
+ invQty.textContent=db.products.reduce((s,p)=>s+Number(p.stock||0),0);
+ invLow.textContent=low.length;
+
+ inventoryList.innerHTML=arr.map(p=>{
+   const qty=Number(p.stock||0), min=Number(p.minStock||0), isLow=qty<=min;
+   return `<div class="card">
+    <div class="row">
+      <div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div>
+      <div class="muted">الحد الأدنى: ${min} ${esc(p.unit||'')}</div></div>
+      <span class="pill">${isLow?'🔴 منخفض':'🟢 متوفر'}<br><b>${qty}</b> ${esc(p.unit||'')}</span>
+    </div>
+    <div class="actions" style="margin-top:9px">
+      <button class="primary" onclick="openStockForm(${p.id})">➕ إدخال / تعديل</button>
+      <button class="light" onclick="stockHistory(${p.id})">📋 حركة المخزون</button>
+    </div>
+   </div>`;
+ }).join('')||'<div class="card muted">لا يوجد منتجات.</div>';
+}
+function openStockForm(productId=0){
+ const opts=db.products.map(p=>`<option value="${p.id}" ${p.id===productId?'selected':''}>${esc(p.name)} — ${esc(p.barcode)}</option>`).join('');
+ const p=db.products.find(x=>x.id===productId);
+ modal.innerHTML=`<div class="card" style="position:fixed;inset:10% 6%;z-index:50;max-width:600px;margin:auto">
+  <h3>📦 ${p?'تعديل المخزون':'إدخال مخزون'}</h3>
+  <label>المنتج<select id="stockProduct">${opts}</select></label>
+  <label>نوع الحركة<select id="stockType"><option value="in">➕ إدخال كمية</option><option value="out">➖ إخراج كمية</option><option value="set">🔢 تحديد الرصيد</option></select></label>
+  <label>الكمية<input id="stockAmount" type="number" min="0" step="1" placeholder="مثال 50"></label>
+  <label>ملاحظة<input id="stockNote" placeholder="استلام خبز / تلف / تعديل"></label>
+  <div class="actions"><button class="primary" onclick="saveStockMove()">💾 حفظ</button><button class="light" onclick="closeModal()">إلغاء</button></div>
+ </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function saveStockMove(){
+ const p=db.products.find(x=>x.id===+stockProduct.value);
+ const amount=Number(stockAmount.value);
+ if(!p)return alert('اختر المنتج.');
+ if(amount<0 || !Number.isFinite(amount))return alert('أدخل كمية صحيحة.');
+ const old=Number(p.stock||0);
+ let next=old;
+ if(stockType.value==='in')next=old+amount;
+ else if(stockType.value==='out')next=Math.max(0,old-amount);
+ else next=amount;
+ if(stockType.value==='out' && amount>old)return alert('الكمية المطلوبة أكبر من المخزون.');
+ p.stock=next;
+ db.stockMoves.unshift({id:Date.now(),date:new Date().toISOString(),productId:p.id,product:p.name,type:stockType.value,amount,oldStock:old,newStock:next,note:stockNote.value.trim()});
+ persist();closeModal();renderInventory();
+}
+function stockHistory(productId){
+ const p=db.products.find(x=>x.id===productId);if(!p)return;
+ const moves=db.stockMoves.filter(m=>m.productId===productId);
+ const rows=moves.map(m=>`<tr><td>${new Date(m.date).toLocaleString('ar-LB')}</td><td>${m.type==='in'?'➕ إدخال':m.type==='out'?'➖ إخراج':'🔢 تعديل'}</td><td>${m.amount}</td><td>${m.newStock}</td><td>${esc(m.note||'')}</td></tr>`).join('');
+ modal.innerHTML=`<div class="card" style="position:fixed;inset:7% 4%;z-index:50;max-width:850px;margin:auto;overflow:auto">
+  <h3>📋 حركة مخزون — ${esc(p.name)}</h3><p class="muted">الرصيد الحالي: <b>${p.stock}</b> ${esc(p.unit||'')}</p>
+  <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>الكمية</th><th>الرصيد</th><th>ملاحظة</th></tr></thead><tbody>${rows||'<tr><td colspan="5">لا توجد حركات.</td></tr>'}</tbody></table>
+  <div class="actions" style="margin-top:10px"><button class="light" onclick="closeModal()">إغلاق</button></div>
+ </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function customerStatement(id){
+ let c=db.customers.find(x=>x.id===id); if(!c)return;
+ const rate=Number(db.settings.exchangeRate)||89500;
+ const invoices=db.invoices.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const payments=db.payments.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const events=[
+   ...invoices.map(x=>({date:x.date,type:'invoice',number:x.number,amount:x.total})),
+   ...payments.map(x=>({date:x.date,type:'payment',number:'دفعة',amount:x.amountUSD}))
+ ].sort((a,b)=>new Date(a.date)-new Date(b.date));
+ let running=0;
+ const rows=events.map(e=>{
+   if(e.type==='invoice') running+=e.amount; else running-=e.amount;
+   return `<tr><td>${new Date(e.date).toLocaleDateString('ar-LB')}</td><td>${e.type==='invoice'?'فاتورة '+e.number:'💵 دفعة'}</td><td>${e.type==='invoice'?moneyLBP(e.amount*rate):'-'}</td><td>${e.type==='payment'?moneyLBP(e.amount*rate):'-'}</td><td>${moneyLBP(Math.max(0,running)*rate)}</td></tr>`;
+ }).join('');
+ modal.innerHTML=`<div class="card" style="position:fixed;inset:4% 3%;z-index:50;max-width:900px;margin:auto;overflow:auto">
+   <div class="invoice-head">
+     <h2>${esc(db.settings.shop||'SIF Bread Sales')}</h2>
+     <b>${esc(db.settings.seller||'بائع وتوزيع الخبز')}</b>
+     <p class="muted">كشف حساب زبون</p>
+   </div>
+   <div class="info" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+     <div class="box"><b>الزبون</b>${esc(c.name)}<br>${esc(c.phone||'')}</div>
+     <div class="box"><b>الرصيد الحالي</b><strong>${moneyLBP((c.balance||0)*rate)}</strong><br><small>${money(c.balance||0)}</small></div>
+   </div>
+   <div class="invoice-box">
+    <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5">لا توجد حركات.</td></tr>'}</tbody></table>
+   </div>
+   <div class="actions" style="margin-top:10px">
+     <button class="primary" onclick="openPaymentForm(${c.id})">💵 تسجيل دفعة</button>
+     <button class="dark" onclick="printCustomerStatement(${c.id})">🖨️ طباعة 80mm</button>
+     <button class="light" onclick="whatsappCustomerStatement(${c.id})">📲 WhatsApp</button>
+     <button class="light" onclick="closeModal()">إغلاق</button>
+   </div>
+ </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function statementText(id){
+ const c=db.customers.find(x=>x.id===id);if(!c)return '';
+ const rate=Number(db.settings.exchangeRate)||89500;
+ const inv=db.invoices.filter(x=>x.customerId===id).reduce((s,x)=>s+x.total,0);
+ const paid=db.payments.filter(x=>x.customerId===id).reduce((s,x)=>s+x.amountUSD,0);
+ return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A📋 كشف حساب%0Aالزبون: ${c.name}%0Aإجمالي الفواتير: ${moneyLBP(inv*rate)} (${money(inv)})%0Aإجمالي الدفعات: ${moneyLBP(paid*rate)} (${money(paid)})%0Aالرصيد المتبقي: ${moneyLBP((c.balance||0)*rate)} (${money(c.balance||0)})%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1`;
+}
+function whatsappCustomerStatement(id){
+ const c=db.customers.find(x=>x.id===id);if(!c)return;
+ const phone=(c.phone||'').replace(/[^0-9]/g,'');
+ if(!phone)return alert('أضف رقم WhatsApp للزبون أولاً.');
+ window.open('https://wa.me/'+phone+'?text='+statementText(id),'_blank');
+}
+function printCustomerStatement(id){
+ const c=db.customers.find(x=>x.id===id);if(!c)return;
+ const rate=Number(db.settings.exchangeRate)||89500;
+ const invoices=db.invoices.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const payments=db.payments.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const events=[...invoices.map(x=>({date:x.date,type:'invoice',number:x.number,amount:x.total})),...payments.map(x=>({date:x.date,type:'payment',number:'دفعة',amount:x.amountUSD}))].sort((a,b)=>new Date(a.date)-new Date(b.date));
+ let running=0;
+ const rows=events.map(e=>{
+  if(e.type==='invoice')running+=e.amount;else running-=e.amount;
+  return `<tr><td>${new Date(e.date).toLocaleDateString('ar-LB')}</td><td>${e.type==='invoice'?esc(e.number):'دفعة'}</td><td>${e.type==='invoice'?moneyLBP(e.amount*rate):''}</td><td>${e.type==='payment'?moneyLBP(e.amount*rate):''}</td><td>${moneyLBP(Math.max(0,running)*rate)}</td></tr>`;
+ }).join('');
+ let w=window.open('','_blank');if(!w)return alert('اسمح بالنوافذ المنبثقة.');
+ w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>كشف حساب ${esc(c.name)}</title><style>
+ @page{size:80mm auto;margin:0}body{font-family:Arial;width:80mm;margin:0}.r{padding:4mm}
+ h2{text-align:center;margin:0 0 4px}.center{text-align:center}.line{border-top:1px dashed #222;margin:8px 0}
+ .info{font-size:10px;line-height:1.6}.balance{text-align:center;font-size:15px;font-weight:bold;margin:7px 0}
+ table{width:100%;border-collapse:collapse}th,td{font-size:8px;padding:5px 1px;border-bottom:1px dashed #aaa}
+ .foot{text-align:center;font-size:9px;margin-top:10px}
+ </style></head><body><div class="r"><h2>${esc(db.settings.shop||'SIF Bread Sales')}</h2>
+ <div class="center"><b>${esc(db.settings.seller||'بائع وتوزيع الخبز')}</b></div><div class="center">📋 كشف حساب</div>
+ <div class="line"></div><div class="info"><b>الزبون:</b> ${esc(c.name)}<br>${c.phone?'هاتف: '+esc(c.phone):''}</div>
+ <div class="balance">الرصيد: ${moneyLBP((c.balance||0)*rate)}<br><small>${money(c.balance||0)}</small></div>
+ <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${rows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table>
+ <div class="center" style="margin-top:8px;font-size:8px">سعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1</div>
+ <div class="line"></div><div class="foot">شكراً لتعاملكم معنا ❤️</div>
+ </div><script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);
+ w.document.close();
+}
+function renderInvoices(){
+ let date=(document.getElementById('invoiceDate')?.value)||today();
+ let q=(document.getElementById('invoiceSearch')?.value||'').trim().toLowerCase();
+ let a=db.invoices.filter(x=>{
+   const okDate=!date || x.date.slice(0,10)===date;
+   const okQ=!q || x.number.toLowerCase().includes(q) || (x.customer||'').toLowerCase().includes(q);
+   return okDate && okQ;
+ });
+ invoiceList.innerHTML=a.map(x=>`<div class="card">
+   <div class="row"><div><b>${x.number}</b>
+   <div class="muted">${esc(x.customer)} — ${new Date(x.date).toLocaleString('ar-LB')}</div></div>
+   <span class="pill">${moneyLBP(x.total)}<br><small>${money(x.total)}</small></span></div>
+   <div class="actions" style="margin-top:9px">
+     <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
+     <button class="light" onclick="printInvoice(${x.id})">🖨️ طباعة</button>
+     <button class="primary" onclick="whatsappInvoice(${x.id})">📲 WhatsApp</button>
+     <button class="danger" onclick="deleteInvoice(${x.id})">🗑️ حذف</button>
+   </div>
+ </div>`).join('')||'<p class="muted">لا توجد مبيعات مطابقة.</p>';
+}
+function moneyLBP(n){
+  return Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0})+' ل.ل';
+}
+function usdToLBP(n){
+  return Number(n||0)*(Number(db.settings.exchangeRate)||89500);
+}
+function invoiceLBPTotal(x){ return usdToLBP(x.total); }
+
+function deleteInvoice(id){
+  const x=db.invoices.find(i=>i.id===id);
+  if(!x)return;
+  if(!confirm('حذف الفاتورة '+x.number+'؟'))return;
+
+  // Restore the quantities that this invoice had consumed.
+  (x.items||[]).forEach(it=>{
+    const p=db.products.find(p=>String(p.id)===String(it.productId));
+    const q=Number(it.qty||0);
+    if(p && q>0){
+      const oldStock=Number(p.stock||0);
+      p.stock=oldStock+q;
+      db.stockMoves.unshift({
+        id:Date.now()+Math.random(), date:new Date().toISOString(),
+        productId:p.id, product:p.name, type:'in', amount:q,
+        oldStock, newStock:p.stock, note:'استرجاع بسبب حذف '+x.number
+      });
+    }
+  });
+
+  if(x.payment==='credit'){
+    const c=db.customers.find(c=>c.id===x.customerId);
+    if(c)c.balance=Math.max(0,Number(c.balance||0)-Number(x.total||0));
+  }
+  db.invoices=db.invoices.filter(i=>i.id!==id);
+  persist(); updateStats(); renderInvoices();
+  alert('تم حذف الفاتورة واسترجاع الكمية للمخزون ✅');
+}
+
+function editInvoice(id){
+  const x=db.invoices.find(i=>i.id===id);
+  if(!x)return;
+  const customers=db.customers.map(c=>`<option value="${c.id}" ${c.id===x.customerId?'selected':''}>${esc(c.name)}</option>`).join('');
+  const rows=x.items.map((it,i)=>`
+    <div class="card" style="margin:8px 0;padding:10px">
+      <b>${esc(it.name)}</b>
+      <div class="muted barcode">${esc(it.barcode)}</div>
+      <label>الكمية<input id="editQty${i}" type="number" min="1" value="${it.qty}"></label>
+    </div>`).join('');
+  modal.innerHTML=`<div class="card" style="position:fixed;inset:5% 5%;z-index:50;max-width:700px;margin:auto;overflow:auto">
+    <h3>✏️ تعديل ${x.number}</h3>
+    <label>الزبون<select id="editCustomer">${customers}</select></label>
+    ${rows}
+    <label>طريقة الدفع<select id="editPayment">
+      <option value="cash" ${x.payment==='cash'?'selected':''}>كاش</option>
+      <option value="credit" ${x.payment==='credit'?'selected':''}>على الحساب</option>
+    </select></label>
+    <div class="invoice-box"><b>الإجمالي الحالي: ${moneyLBP(x.total)} — ${money(x.total)}</b></div>
+    <div class="actions" style="margin-top:10px">
+      <button class="primary" onclick="saveEditedInvoice(${x.id})">💾 حفظ التعديل</button>
+      <button class="light" onclick="closeModal()">إلغاء</button>
+    </div>
+  </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+  modal.classList.remove('hidden');
+}
+
+function saveEditedInvoice(id){
+  const x=db.invoices.find(i=>i.id===id);
+  if(!x)return;
+
+  // Work out the stock after returning the old invoice, then apply the new quantities.
+  const oldQty={};
+  (x.items||[]).forEach(it=>{
+    const k=String(it.productId);
+    oldQty[k]=(oldQty[k]||0)+Number(it.qty||0);
+  });
+
+  const newItems=x.items.map((it,i)=>{
+    const q=Math.max(1,Number(document.getElementById('editQty'+i).value)||1);
+    return {...it,qty:q};
+  });
+  const newQty={};
+  newItems.forEach(it=>{
+    const k=String(it.productId);
+    newQty[k]=(newQty[k]||0)+Number(it.qty||0);
+  });
+
+  // Validate against stock + the old invoice quantity.
+  for(const k of Object.keys(newQty)){
+    const p=db.products.find(p=>String(p.id)===k);
+    if(!p) continue;
+    const availableAfterReturn=Number(p.stock||0)+(oldQty[k]||0);
+    if(availableAfterReturn<newQty[k]){
+      return alert('المخزون غير كافٍ للمنتج: '+p.name+
+        ' (المتاح بعد استرجاع الفاتورة القديمة '+availableAfterReturn+')');
+    }
+  }
+
+  const oldCustomer=db.customers.find(c=>c.id===x.customerId);
+  if(x.payment==='credit' && oldCustomer)
+    oldCustomer.balance=Math.max(0,Number(oldCustomer.balance||0)-Number(x.total||0));
+
+  x.customerId=+editCustomer.value;
+  const c=db.customers.find(c=>c.id===x.customerId);
+  x.customer=c?.name||'';
+  x.phone=c?.phone||'';
+  x.payment=editPayment.value;
+  x.items=newItems;
+  x.total=x.items.reduce((s,it)=>s+Number(it.price||0)*Number(it.qty||0),0);
+
+  // Apply only the difference between old and new quantities.
+  const keys=new Set([...Object.keys(oldQty),...Object.keys(newQty)]);
+  keys.forEach(k=>{
+    const delta=(oldQty[k]||0)-(newQty[k]||0);
+    if(!delta) return;
+    const p=db.products.find(p=>String(p.id)===k);
+    if(!p) return;
+    const oldStock=Number(p.stock||0);
+    p.stock=oldStock+delta;
+    db.stockMoves.unshift({
+      id:Date.now()+Math.random(),date:new Date().toISOString(),
+      productId:p.id,product:p.name,type:delta>0?'in':'out',
+      amount:Math.abs(delta),oldStock,newStock:p.stock,
+      note:'تعديل '+x.number
+    });
+  });
+
+  if(x.payment==='credit' && c)c.balance=Number(c.balance||0)+Number(x.total||0);
+  persist(); closeModal(); updateStats(); renderInvoices(); renderInventory();
+  alert('تم تعديل الفاتورة والمخزون بنجاح ✅');
+}
+
+
+function renderOrders(){
+  const q=(document.getElementById('orderSearch')?.value||'').trim().toLowerCase();
+  const a=db.invoices.filter(x=>x.date.slice(0,10)===today() &&
+    (!q || x.number.toLowerCase().includes(q) || (x.customer||'').toLowerCase().includes(q)));
+  ordersList.innerHTML=a.map(x=>{
+    const delivered=getRouteStatus(x.customerId);
+    return `<div class="card">
+      <div class="row">
+        <div><b>${x.number}</b><div class="muted">${esc(x.customer||'زبون نقدي')} — ${new Date(x.date).toLocaleTimeString('ar-LB',{hour:'2-digit',minute:'2-digit'})}</div></div>
+        <span class="pill">${delivered?'✅ تم التسليم':'⏳ قيد التوزيع'}</span>
+      </div>
+      <div class="invoice-box" style="margin-top:9px">
+        ${x.items.map(i=>`<div class="row" style="padding:4px 0"><span>${esc(i.name)}</span><b>${i.qty}</b><span>${moneyLBP(usdToLBP(i.qty*i.price))}</span></div>`).join('')}
+        <div class="line"></div>
+        <div class="row"><b>الإجمالي</b><b>${moneyLBP(usdToLBP(x.total))}</b></div>
+      </div>
+      <div class="actions" style="margin-top:9px">
+        <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
+        <button class="light" onclick="printInvoice(${x.id})">🖨️ طباعة</button>
+        <button class="primary" onclick="whatsappInvoice(${x.id})">📲 WhatsApp</button>
+        <button class="light" onclick="setRouteStatus(${x.customerId},${!delivered});renderOrders()"> ${delivered?'↩️ قيد التوزيع':'✅ تم التسليم'}</button>
+        <button class="danger" onclick="deleteInvoice(${x.id});renderOrders()">🗑️ حذف</button>
+      </div>
+    </div>`;
+  }).join('')||'<div class="card muted">لا توجد طلبات اليوم.</div>';
+}
+
+function reportForDate(){
+ const d=document.getElementById('reportDate')?.value||today();
+ return db.invoices.filter(x=>x.date.slice(0,10)===d);
+}
+function renderDailyReport(){
+ const a=reportForDate(), rate=Number(db.settings.exchangeRate)||89500;
+ const total=a.reduce((s,x)=>s+x.total,0);
+ const cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0);
+ const credit=total-cash;
+ repTotalLBP.textContent=moneyLBP(total*rate); repTotalUSD.textContent=money(total);
+ repCashLBP.textContent=moneyLBP(cash*rate); repCashUSD.textContent=money(cash);
+ repCreditLBP.textContent=moneyLBP(credit*rate); repCreditUSD.textContent=money(credit);
+ repInvoices.textContent=a.length;
+
+ const products={};
+ a.forEach(inv=>inv.items.forEach(it=>{
+   if(!products[it.productId])products[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0};
+   products[it.productId].qty+=Number(it.qty||0);
+   products[it.productId].total+=Number(it.qty||0)*Number(it.price||0);
+ }));
+ repProducts.innerHTML=Object.values(products).sort((a,b)=>b.qty-a.qty).map(p=>
+   `<div class="row" style="padding:9px 0;border-bottom:1px solid #edf1f1">
+     <div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div></div>
+     <span class="pill">${p.qty} × ${moneyLBP(p.total*rate)}</span>
+   </div>`).join('')||'<div class="muted">لا توجد مبيعات بهذا التاريخ.</div>';
+
+ const d=document.getElementById('reportDate')?.value||today();
+ const customers=[...new Set(a.map(x=>x.customerId))];
+ let delivered=0;
+ customers.forEach(id=>{if(getRouteStatus(id))delivered++});
+ repDelivered.textContent=delivered; repPending.textContent=Math.max(0,customers.length-delivered);
+}
+function dailyReportText(){
+ const a=reportForDate(),rate=Number(db.settings.exchangeRate)||89500;
+ const total=a.reduce((s,x)=>s+x.total,0);
+ const cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0);
+ const credit=total-cash;
+ return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A📊 تقرير المبيعات%0Aالتاريخ: ${(document.getElementById('reportDate')?.value||today())}%0Aعدد الفواتير: ${a.length}%0Aإجمالي المبيعات: ${moneyLBP(total*rate)} (${money(total)})%0Aكاش: ${moneyLBP(cash*rate)} (${money(cash)})%0Aعلى الحساب: ${moneyLBP(credit*rate)} (${money(credit)})%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1`;
+}
+function whatsappDailyReport(){
+ const phone=(db.settings.whatsapp||db.settings.phone||'').replace(/[^0-9]/g,'');
+ if(!phone)return alert('أضف رقم WhatsApp للمحل من الإعدادات أولاً.');
+ window.open('https://wa.me/'+phone+'?text='+dailyReportText(),'_blank');
+}
+function printDailyReport(){
+ const a=reportForDate(),rate=Number(db.settings.exchangeRate)||89500;
+ const total=a.reduce((s,x)=>s+x.total,0),cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0),credit=total-cash;
+ let productMap={};a.forEach(inv=>inv.items.forEach(it=>{
+   if(!productMap[it.productId])productMap[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0};
+   productMap[it.productId].qty+=Number(it.qty||0);productMap[it.productId].total+=Number(it.qty||0)*Number(it.price||0);
+ }));
+ const rows=Object.values(productMap).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.barcode)}</small></td><td>${p.qty}</td><td>${moneyLBP(p.total*rate)}</td></tr>`).join('');
+ const d=document.getElementById('reportDate')?.value||today();
+ let w=window.open('','_blank');if(!w)return alert('اسمح بالنوافذ المنبثقة.');
+ w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>تقرير ${d}</title><style>
+ @page{size:80mm auto;margin:0}body{font-family:Arial;width:80mm;margin:0}.r{padding:4mm}
+ h2{text-align:center;margin:0 0 4px}.center{text-align:center}.line{border-top:1px dashed #222;margin:8px 0}
+ table{width:100%;border-collapse:collapse}th,td{font-size:9px;padding:5px 2px;border-bottom:1px dashed #aaa}
+ .sum{margin-top:8px}.sum div{display:flex;justify-content:space-between;padding:3px}.big{font-size:14px;font-weight:bold;border-top:1px solid #111;border-bottom:1px solid #111}
+ </style></head><body><div class="r"><h2>${esc(db.settings.shop||'SIF Bread Sales')}</h2>
+ <div class="center">${esc(db.settings.seller||'بائع وتوزيع الخبز')}</div><div class="center">📊 تقرير نهاية اليوم</div>
+ <div class="center">${d}</div><div class="line"></div>
+ <div class="sum"><div><span>عدد الفواتير</span><b>${a.length}</b></div>
+ <div><span>كاش</span><b>${moneyLBP(cash*rate)}</b></div>
+ <div><span>على الحساب</span><b>${moneyLBP(credit*rate)}</b></div>
+ <div class="big"><span>إجمالي المبيعات</span><b>${moneyLBP(total*rate)}</b></div>
+ <div><span>المقابل بالدولار</span><b>${money(total)}</b></div></div>
+ <div class="line"></div><b>الكميات المباعة</b>
+ <table><thead><tr><th>المنتج</th><th>Qty</th><th>الإجمالي</th></tr></thead><tbody>${rows||'<tr><td colspan="3">لا توجد مبيعات</td></tr>'}</tbody></table>
+ <div class="center" style="margin-top:12px;font-size:9px">سعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1</div>
+ </div><script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);
+ w.document.close();
+}
+
+function invoiceText(x){
+ const rate=Number(db.settings.exchangeRate)||89500;
+ return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A--------------------%0Aفاتورة مبيعات: ${x.number}%0Aالزبون: ${x.customer}%0A${x.items.map(i=>`${i.barcode} | ${i.name} | ${i.qty} × ${moneyLBP(usdToLBP(i.price))} = ${moneyLBP(usdToLBP(i.price*i.qty))}`).join('%0A')}%0A--------------------%0Aالإجمالي: ${moneyLBP(usdToLBP(x.total))}%0Aمقابل الدولار: ${money(x.total)}%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1%0Aطريقة الدفع: ${x.payment==='cash'?'كاش':'على الحساب'}%0A${db.settings.phone?'هاتف: '+db.settings.phone:''}`;
+}
+function whatsappInvoice(id){
+ let x=db.invoices.find(i=>i.id===id);if(!x)return;
+ let phone=(x.phone||'').replace(/[^0-9]/g,'');if(!phone)return alert('أضف رقم WhatsApp للزبون أولاً.');
+ window.open('https://wa.me/'+phone+'?text='+invoiceText(x),'_blank');
+}
+function printInvoice(id){
+ let x=db.invoices.find(i=>i.id===id);if(!x)return;
+ const rate=Number(db.settings.exchangeRate)||89500;
+ const date=new Date(x.date);
+ let rows=x.items.map(i=>`<tr>
+   <td class="qty">${i.qty}</td>
+   <td class="name">${esc(i.name)}<br><span class="barcode">${esc(i.barcode)}</span></td>
+   <td class="price">${moneyLBP(usdToLBP(i.price))}<br><small>${money(i.price)}</small></td>
+   <td class="sum">${moneyLBP(usdToLBP(i.price*i.qty))}</td>
+ </tr>`).join('');
+
+ let w=window.open('','_blank');
+ if(!w){alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة.');return}
+ w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head>
+ <meta charset="utf-8"><title>${x.number}</title>
+ <style>
+ @page{size:80mm auto;margin:0}
+ *{box-sizing:border-box}
+ html,body{margin:0;padding:0;background:#fff}
+ body{font-family:Arial,Tahoma,sans-serif;color:#111;width:80mm}
+ .receipt{width:80mm;padding:4mm 3.5mm 6mm;margin:0 auto}
+ .center{text-align:center}.shop{font-size:20px;font-weight:bold;margin:0 0 3px}
+ .seller{font-size:13px;font-weight:bold}.contact{font-size:10px;margin-top:3px}
+ .line{border-top:1px dashed #222;margin:7px 0}
+ .title{font-size:16px;font-weight:bold;margin:5px 0}
+ .meta{font-size:10px;line-height:1.6}
+ .customer{font-size:11px;margin-top:5px}
+ table{width:100%;border-collapse:collapse;table-layout:fixed}
+ th{font-size:9px;border-bottom:1px solid #111;padding:4px 1px}
+ td{font-size:9px;border-bottom:1px dashed #aaa;padding:5px 1px;vertical-align:top}
+ .qty{width:9%;text-align:center}.name{width:40%;text-align:right}.price{width:24%;text-align:center}.sum{width:27%;text-align:left}
+ .barcode{font-family:monospace;font-size:8px;direction:ltr}
+ .totals{margin-top:8px;font-size:11px}
+ .totals div{display:flex;justify-content:space-between;padding:3px 0}
+ .grand{font-size:15px;font-weight:bold;border-top:1px solid #111;border-bottom:1px solid #111;padding:6px 0!important}
+ .rate{text-align:center;font-size:9px;margin-top:5px}
+ .footer{text-align:center;font-size:10px;margin-top:12px;line-height:1.6}
+ @media print{body{width:80mm}.receipt{width:80mm}}
+ </style></head><body><div class="receipt">
+ <div class="center">
+   <div class="shop">${esc(db.settings.shop||'SIF Bread Sales')}</div>
+   <div class="seller">${esc(db.settings.seller||'بائع وتوزيع الخبز')}</div>
+   ${db.settings.address?`<div class="contact">📍 ${esc(db.settings.address)}</div>`:''}
+   ${db.settings.phone?`<div class="contact">☎ ${esc(db.settings.phone)}</div>`:''}
+   ${db.settings.whatsapp?`<div class="contact">WhatsApp: ${esc(db.settings.whatsapp)}</div>`:''}
+ </div>
+ <div class="line"></div>
+ <div class="center title">فاتورة مبيعات</div>
+ <div class="meta">
+   رقم الفاتورة: <b>${x.number}</b><br>
+   التاريخ: ${date.toLocaleDateString('ar-LB')} &nbsp; ${date.toLocaleTimeString('ar-LB',{hour:'2-digit',minute:'2-digit'})}
+ </div>
+ <div class="customer"><b>الزبون:</b> ${esc(x.customer||'زبون نقدي')}${x.phone?' — '+esc(x.phone):''}</div>
+ <div class="line"></div>
+ <table><thead><tr><th>Qty</th><th>المنتج / Barcode</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+ <tbody>${rows}</tbody></table>
+ <div class="totals">
+   <div><span>الإجمالي ل.ل</span><b>${moneyLBP(x.total*rate)}</b></div>
+   <div><span>المقابل $</span><b>${money(x.total)}</b></div>
+   <div class="grand"><span>المستحق</span><b>${moneyLBP(x.total*rate)}</b></div>
+ </div>
+ <div class="rate">سعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1</div>
+ <div class="center" style="font-size:10px;margin-top:5px">${x.payment==='cash'?'✓ مدفوعة نقداً':'على الحساب'}</div>
+ <div class="line"></div>
+ <div class="footer">شكراً لتعاملكم معنا ❤️<br>نتمنى لكم يوماً سعيداً</div>
+ </div><script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);
+ w.document.close();
+}
+function saveSettings(){
+ db.settings.shop=shopName.value||'SIF Bread Sales';
+ db.settings.seller=sellerName.value||'';
+ db.settings.phone=shopPhone.value||'';
+ db.settings.address=shopAddress.value||'';
+ db.settings.whatsapp=shopWhatsApp.value||'';
+ db.settings.paper=paper.value;
+ db.settings.exchangeRate=Number(exchangeRate.value)||89500;
+ db.settings.printerIP=printerIP.value.trim();
+ db.settings.printerPort=Number(printerPort.value)||9100;
+ persist();
+ alert('تم حفظ الإعدادات.');
+}
+function testPrinter(){
+  const ip=printerIP.value.trim(), port=Number(printerPort.value)||9100;
+  if(!ip)return alert('أدخل IP طابعة Wi‑Fi أولاً، مثلاً 192.168.1.100');
+  alert('تم حفظ إعداد الطابعة: '+ip+':'+port+'\n\nملاحظة: المتصفح العادي لا يسمح عادةً بفتح اتصال TCP/9100 مباشرة. للطباعة المباشرة سنستخدم Android Printer Bridge/ESC-POS في نسخة APK.');
+}
+
+function closeModal(){modal.classList.add('hidden');modal.innerHTML=''}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+let cameraStream=null, scanTimer=null;
+
+async function scanBarcode(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    alert('المتصفح لا يدعم الكاميرا. افتح الصفحة عبر HTTPS أو استخدم قارئ Barcode خارجي.');
+    return;
+  }
+  if(!('BarcodeDetector' in window)){
+    alert('هذا الجهاز/المتصفح لا يدعم Barcode Scanner المدمج. يمكنك استعمال قارئ Bluetooth/USB أو إدخال الباركود يدوياً.');
+    return;
+  }
+  try{
+    const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    cameraStream=stream;
+
+    modal.innerHTML=`
+      <div class="card" style="position:fixed;inset:7% 5%;z-index:50;max-width:600px;margin:auto">
+        <h3>📷 مسح Barcode</h3>
+        <video id="barcodeVideo" autoplay playsinline style="width:100%;border-radius:14px;background:#111;max-height:55vh;object-fit:cover"></video>
+        <p id="scanStatus" class="muted">وجّه الكاميرا إلى الباركود...</p>
+        <button class="light" onclick="closeScanner()">إغلاق</button>
+      </div>
+      <div style="position:fixed;inset:0;background:#0008;z-index:40"></div>`;
+    modal.classList.remove('hidden');
+
+    const video=document.getElementById('barcodeVideo');
+    video.srcObject=stream;
+    await video.play();
+
+    scanTimer=setInterval(async()=>{
+      if(!video.videoWidth)return;
+      try{
+        const codes=await detector.detect(video);
+        if(codes.length){
+          const value=codes[0].rawValue;
+          closeScanner();
+          barcodeInput.value=value;
+          addBarcode();
+        }
+      }catch(e){}
+    },250);
+  }catch(err){
+    closeScanner();
+    alert('تعذر تشغيل الكاميرا. إذا فتحت index.html من content://Downloads فالكاميرا قد تكون محجوبة. افتح التطبيق من HTTPS أو شغّله كتطبيق Android، ثم اسمح بصلاحية Camera.');
+  }
+}
+
+function closeScanner(){
+  if(scanTimer){clearInterval(scanTimer);scanTimer=null}
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}
+  closeModal();
+}
+shopName.value=db.settings.shop;sellerName.value=db.settings.seller||'';shopPhone.value=db.settings.phone||'';shopAddress.value=db.settings.address||'';shopWhatsApp.value=db.settings.whatsapp||'';paper.value=db.settings.paper;exchangeRate.value=db.settings.exchangeRate||89500;printerIP.value=db.settings.printerIP||'';printerPort.value=db.settings.printerPort||9100;
+updateStats();renderCart();
+</script>
+
+<!-- SIF v20 stable enhancements -->
+<script>
+(function(){
+  const KEY="sff_bread_v1";
+  const BRIDGE_KEY="sff_printer_bridge_url";
+
+  function save(){ localStorage.setItem(KEY,JSON.stringify(db)); }
+
+  // Backup / Restore
+  window.sffBackup=function(){
+    const payload={app:"SIF Bread Sales",version:"v20",exportedAt:new Date().toISOString(),data:db};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
+    const p=n=>String(n).padStart(2,"0");
+    a.download="SIF_Backup_"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())+".json";
+    a.href=url; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  window.sffRestore=function(input){
+    const f=input.files&&input.files[0]; if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{
+        const obj=JSON.parse(r.result), restored=obj.data||obj;
+        if(!restored || !Array.isArray(restored.products) || !Array.isArray(restored.invoices))
+          throw new Error("ملف Backup غير صالح");
+        if(!confirm("سيتم استبدال البيانات الحالية. متابعة؟"))return;
+        db=restored; save(); location.reload();
+      }catch(e){alert("فشل الاسترجاع: "+e.message);}
+      finally{input.value="";}
+    };
+    r.readAsText(f);
+  };
+
+  // Wi-Fi printer bridge. The browser itself cannot open raw TCP/9100.
+  function bridge(){return localStorage.getItem(BRIDGE_KEY)||"";}
+  window.sffSavePrinterBridge=function(){
+    const v=document.getElementById("sffBridgeUrl");
+    localStorage.setItem(BRIDGE_KEY,(v?.value||"").trim());
+    alert("تم حفظ إعداد الطباعة ✅");
+  };
+  window.sffTestPrinterBridge=async function(){
+    const url=bridge();
+    if(!url)return alert("أدخل عنوان Printer Bridge أولاً.");
+    try{
+      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"test",text:"SIF Bread Sales\nTEST PRINT\nWi-Fi OK\n------------------------------\n",encoding:"UTF-8"})});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      alert("تم إرسال Test Print ✅");
+    }catch(e){alert("تعذر الاتصال بـ Printer Bridge: "+e.message);}
+  };
+
+  function addV20Settings(){
+    if(document.getElementById("sffV20Box"))return;
+    const b=Array.from(document.querySelectorAll("button")).find(x=>/الإعدادات|settings/i.test(x.textContent||""));
+    if(!b || !b.parentElement)return;
+    const box=document.createElement("div");
+    box.id="sffV20Box";
+    box.style.cssText="margin:14px 0;padding:14px;border:1px solid #ddd;border-radius:14px;background:#fff";
+    box.innerHTML=`
+      <h3 style="margin:0 0 8px">💾 Backup & 🖨️ Wi-Fi Printer</h3>
+      <div style="margin-bottom:10px">
+        <button type="button" onclick="sffBackup()" style="padding:10px;border:0;border-radius:10px">⬇️ Backup</button>
+        <label style="display:inline-block;padding:10px;border-radius:10px;background:#eee;margin-right:6px;cursor:pointer">
+          ⬆️ Restore <input type="file" accept=".json,application/json" onchange="sffRestore(this)" style="display:none">
+        </label>
+      </div>
+      <input id="sffBridgeUrl" value="${(bridge()).replace(/"/g,"&quot;")}" placeholder="http://192.168.1.10:8080/print"
+        style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:10px;margin-bottom:8px">
+      <button type="button" onclick="sffSavePrinterBridge()" style="padding:10px;border:0;border-radius:10px">💾 حفظ Printer Bridge</button>
+      <button type="button" onclick="sffTestPrinterBridge()" style="padding:10px;border:0;border-radius:10px">🧪 Test Print</button>
+      <small style="display:block;margin-top:8px">الطباعة المباشرة TCP/9100 تحتاج Printer Bridge على Android/الشبكة.</small>`;
+    b.parentElement.appendChild(box);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(addV20Settings,500));
+  else setTimeout(addV20Settings,500);
+})();
+</script>
+
+</body>
+</html>
