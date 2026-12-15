@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V25 Mobile</title>
+<title>SFF BAKERY | V26 Mobile</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -273,9 +273,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
  .scanner-actions button,.scanner-actions .photo-select{padding:8px;font-size:12px;min-height:35px}
  .scan-finish{position:sticky;bottom:0;z-index:2}
 }
+/* PDF receipt preview and mobile sharing */
+.receipt-pdf-dialog{background:#fff}
+.receipt-pdf-preview{background:#e9edf0;overflow:auto;max-height:49dvh;border-radius:10px;padding:12px 6px;margin:10px 0;border:1px solid #d9e1e6}
+.receipt-pdf-status{font-size:13px;color:#405365;line-height:1.5;margin:10px 0}
+.receipt-pdf-status.error{color:#9a392a}
 </style>
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
 <header class="top">
@@ -486,7 +489,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <label>سعر الصرف
     <div class="row"><input id="exchangeRate" type="number" value="89500" min="1"><span style="max-width:110px;padding:12px 4px">ل.ل / $1</span></div>
   </label>
-  <label>حجم طباعة POS<select id="paper"><option selected="">80mm</option><option>58mm</option></select></label>
+  <label>حجم طباعة POS / PDF<select id="paper"><option selected="">80mm</option><option>58mm</option></select></label>
   <label>IP طابعة Wi‑Fi<input id="printerIP" placeholder="مثال: 192.168.1.100" inputmode="decimal"></label>
   <label>Port الطابعة<input id="printerPort" type="number" value="9100"></label>
   <div class="actions">
@@ -516,7 +519,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V25 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V26 MOBILE</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -1179,7 +1182,7 @@ function renderInvoices(){
    <div class="actions" style="margin-top:9px">
      <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
      <button class="light" onclick="printInvoice(${x.id})">🖨️ طباعة</button>
-     <button class="primary" onclick="whatsappInvoice(${x.id})">📲 WhatsApp</button>
+     <button class="primary" onclick="whatsappInvoice(${x.id})">📄 PDF / WhatsApp</button>
      <button class="danger" onclick="deleteInvoice(${x.id})">🗑️ حذف</button>
    </div>
  </div>`).join('')||'<p class="muted">لا توجد مبيعات مطابقة.</p>';
@@ -1315,7 +1318,7 @@ function renderOrders(){
       <div class="actions" style="margin-top:9px">
         <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
         <button class="light" onclick="printInvoice(${x.id})">🖨️ طباعة</button>
-        <button class="primary" onclick="whatsappInvoice(${x.id})">📲 WhatsApp</button>
+        <button class="primary" onclick="whatsappInvoice(${x.id})">📄 PDF / WhatsApp</button>
         <button class="light" onclick="setRouteStatus(${x.customerId},${!delivered});renderOrders()"> ${delivered?'↩️ قيد التوزيع':'✅ تم التسليم'}</button>
         <button class="danger" onclick="deleteInvoice(${x.id});renderOrders()">🗑️ حذف</button>
       </div>
@@ -1397,18 +1400,232 @@ function printDailyReport(){
  w.document.close();
 }
 
-function invoiceText(x){
- const rate=Number(db.settings.exchangeRate)||89500;
- return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A--------------------%0Aفاتورة مبيعات: ${x.number}%0Aالزبون: ${x.customer}%0A${x.items.map(i=>`${i.barcode} | ${i.name} | ${i.qty} × ${moneyLBP(usdToLBP(i.price))} = ${moneyLBP(usdToLBP(i.price*i.qty))}`).join('%0A')}%0A--------------------%0Aالإجمالي: ${moneyLBP(usdToLBP(x.total))}%0Aمقابل الدولار: ${money(x.total)}%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1%0Aطريقة الدفع: ${x.payment==='cash'?'كاش':'على الحساب'}%0A${db.settings.phone?'هاتف: '+db.settings.phone:''}`;
+/* Offline PDF receipts: canvas renders Arabic shaping and all glyphs at receipt-printer resolution.
+   Each page is a native PDF page in the exact selected paper width. No network or external library. */
+let receiptPdfState=null;
+const RECEIPT_DPI_SCALE=10; // 254 dpi
+const RECEIPT_MAX_PAGE_MM=248;
+const receiptFontFamily='Arial, Tahoma, "Noto Sans Arabic", "DejaVu Sans", sans-serif';
+function receiptPaper(value=db.settings.paper){return String(value).startsWith('58')?58:80}
+function receiptSafeName(value){return String(value||'Invoice').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80)||'Invoice'}
+function receiptDirection(value){return /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/.test(String(value))?'rtl':'ltr'}
+function receiptFont(ctx,size,bold=false){ctx.font=(bold?'700':'400')+' '+size+'px '+receiptFontFamily}
+function receiptWrap(ctx,value,maxWidth,size,bold=false){
+ receiptFont(ctx,size,bold);
+ const text=String(value??'').replace(/\s+/g,' ').trim();if(!text)return ['—'];
+ const lines=[];let line='';
+ function flush(){if(line){lines.push(line);line=''}}
+ for(const word of text.split(' ')){
+  const combined=line?line+' '+word:word;
+  if(ctx.measureText(combined).width<=maxWidth){line=combined;continue}
+  flush();
+  if(ctx.measureText(word).width<=maxWidth){line=word;continue}
+  for(const ch of Array.from(word)){
+    if(line&&ctx.measureText(line+ch).width>maxWidth)flush();
+    line+=ch;
+  }
+ }
+ flush();return lines.length?lines:['—'];
 }
-function whatsappInvoice(id){
- let x=db.invoices.find(i=>i.id===id);if(!x)return;
- let phone=(x.phone||'').replace(/[^0-9]/g,'');if(!phone)return alert('أضف رقم WhatsApp للزبون أولاً.');
- window.open('https://wa.me/'+phone+'?text='+invoiceText(x),'_blank');
+function receiptText(ctx,text,x,y,{size=3.2,bold=false,align='right',dir=receiptDirection(text),color='#151515',maxWidth}={}){
+ receiptFont(ctx,size,bold);ctx.fillStyle=color;ctx.textBaseline='middle';ctx.direction=dir;ctx.textAlign=align;
+ const value=String(text??'');
+ // The numeric cells remain legible, and extreme amounts never overlap adjacent columns.
+ if(maxWidth){ctx.fillText(value,x,y,maxWidth)}else ctx.fillText(value,x,y);
 }
+function receiptRule(ctx,x1,x2,y,weight=.23,color='#333'){
+ ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
+}
+function receiptLBP(n){return Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0})}
+function buildReceiptPages(invoice,paperWidth){
+ const W=receiptPaper(paperWidth),M=3,body=W-2*M,scale=RECEIPT_DPI_SCALE;
+ const settings=db.settings,rate=Number(settings.exchangeRate)||89500;
+ const narrow=W===58, nameSize=narrow?3.2:3.55, infoSize=narrow?3.0:3.25;
+ const measure=document.createElement('canvas').getContext('2d');
+ const date=new Date(invoice.date);
+ const dateLabel=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+ const shop=String(settings.shop||'SFF BAKERY'),seller=String(settings.seller||'بائع وتوزيع الخبز'),customer=String(invoice.customer||'زبون نقدي');
+ const paid=invoice.payment==='cash';
+ const rows=invoice.items.map(item=>{
+   const product=receiptWrap(measure,item.name,body,nameSize,true);
+   const codes=item.barcode?receiptWrap(measure,item.barcode,body,2.65,false):[];
+   return {item,product,codes,h:product.length*4.65+codes.length*3.45+9.1};
+ });
+ const pages=[];
+ // Draw calls recorded in millimeters; the final canvas is sized only after the receipt is laid out.
+ let page={ops:[],y:4};
+ const add=(h,draw)=>{page.ops.push({y:page.y,draw});page.y+=h};
+ const line=(gap=3)=>add(gap,(ctx,y)=>receiptRule(ctx,M,W-M,y+gap/2));
+ function center(value,size=3.4,bold=false,gap=1.0,color='#151515'){
+  const lines=receiptWrap(measure,value,body,size,bold);
+  const lh=size+1.1;
+  add(lines.length*lh+gap,(ctx,y)=>lines.forEach((l,i)=>receiptText(ctx,l,W/2,y+lh*(i+.5),{size,bold,align:'center',color})));
+ }
+ function info(label,value){
+  const lines=receiptWrap(measure,value,body,infoSize,true);
+  const labelH=3.5,lh=infoSize+1.15;
+  add(labelH+lines.length*lh+1.5,(ctx,y)=>{
+   receiptText(ctx,label,W-M,y+1.65,{size:2.65,color:'#474747'});
+   lines.forEach((l,i)=>receiptText(ctx,l,W-M,y+labelH+lh*(i+.5),{size:infoSize,bold:true,align:'right'}));
+  });
+ }
+ function pair(label,value,size=2.9,bold=false,height=5){
+  const leftWidth=body*.58,rightWidth=body-leftWidth-.8;
+  add(height,(ctx,y)=>{
+   receiptText(ctx,label,W-M,y+height/2,{size,bold,maxWidth:rightWidth});
+   receiptText(ctx,value,M,y+height/2,{size,bold,align:'left',maxWidth:leftWidth});
+  });
+ }
+ function columnLayout(){
+  const qW=body*.20,priceW=body*.38,sumW=body-qW-priceW;
+  return {qx:W-M-qW/2,px:W-M-qW-priceW/2,sx:M+sumW/2,qW,priceW,sumW};
+ }
+ function tableHead(){
+  add(7,(ctx,y)=>{
+   ctx.fillStyle='#eeeeee';ctx.fillRect(M,y+.3,body,6.1);
+   const c=columnLayout(),small=narrow?2.55:2.85;
+   receiptText(ctx,'الكمية',c.qx,y+3.25,{size:small,bold:true,align:'center',maxWidth:c.qW-.8});
+   receiptText(ctx,'سعر الوحدة ل.ل',c.px,y+3.25,{size:small,bold:true,align:'center',maxWidth:c.priceW-.8});
+   receiptText(ctx,'الإجمالي ل.ل',c.sx,y+3.25,{size:small,bold:true,align:'center',maxWidth:c.sumW-.8});
+  });
+ }
+ function header(continued=false){
+  center(shop,narrow?4.8:5.7,true,1.1);
+  center(continued?'فاتورة مبيعات — متابعة':'فاتورة مبيعات',3.65,true,1.2);
+  if(!continued){
+   if(settings.phone)center('هاتف: '+settings.phone,2.85,false,.6,'#393939');
+   if(settings.address)center(settings.address,2.8,false,.6,'#393939');
+  }
+  line(3);
+  pair('رقم الفاتورة',invoice.number,3.15,true,5.2);
+  pair('التاريخ',dateLabel,2.8,false,4.8);
+  if(!continued)info('اسم البائع',seller);
+  info('اسم الزبون',customer);
+  if(invoice.phone&&!continued)pair('هاتف الزبون',invoice.phone,2.8,false,4.4);
+  line(2.8);
+  tableHead();
+ }
+ function drawRow(row){
+  const {item,product,codes,h}=row;
+  add(h,(ctx,y)=>{
+   let yy=y+2;
+   product.forEach(l=>{receiptText(ctx,l,W-M,yy+2,{size:nameSize,bold:true,align:'right'});yy+=4.65});
+   codes.forEach(l=>{receiptText(ctx,l,W-M,yy+1.5,{size:2.65,dir:'ltr',align:'right',color:'#444'});yy+=3.45});
+   const c=columnLayout(),nSize=narrow?3.05:3.35,cy=yy+3.0;
+   receiptText(ctx,String(item.qty),c.qx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.qW-.8});
+   receiptText(ctx,receiptLBP(Number(item.price)*rate),c.px,cy,{size:nSize,align:'center',dir:'ltr',maxWidth:c.priceW-.8});
+   receiptText(ctx,receiptLBP(Number(item.price)*Number(item.qty)*rate),c.sx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.sumW-.8});
+   receiptRule(ctx,M,W-M,y+h-.6,.16,'#999');
+  });
+ }
+ function pageEnd(){pages.push({...page,height:Math.max(55,Math.ceil(page.y+7))});page={ops:[],y:4}}
+ const totalsReserve=42;
+ header();
+ for(let i=0;i<rows.length;i++){
+  const reserve=i===rows.length-1?totalsReserve:9;
+  if(page.y+rows[i].h+reserve>RECEIPT_MAX_PAGE_MM&&page.y>60&&i>0){
+   center('يتبع…',2.9,false,0,'#555');pageEnd();header(true);
+  }
+  drawRow(rows[i]);
+ }
+ if(page.y+totalsReserve>RECEIPT_MAX_PAGE_MM&&rows.length){
+   center('يتبع…',2.9,false,0,'#555');pageEnd();header(true);
+ }
+ add(3,()=>{});
+ add(15,(ctx,y)=>{
+  ctx.fillStyle='#f1f1f1';ctx.fillRect(M,y,body,13.5);
+  ctx.strokeStyle='#222';ctx.lineWidth=.28;ctx.strokeRect(M,y,body,13.5);
+  receiptText(ctx,'الإجمالي',W-M-2,y+3.5,{size:3.35,bold:true});
+  receiptText(ctx,receiptLBP(Number(invoice.total)*rate)+' ل.ل',W/2,y+9.2,{size:narrow?4.3:5.0,bold:true,align:'center',maxWidth:body-3});
+ });
+ pair('المقابل بالدولار',money(invoice.total),3.2,true,5.5);
+ pair('سعر الصرف',receiptLBP(rate)+' ل.ل / $1',2.85,false,5.0);
+ center(paid?'مدفوعة نقداً — Cash':'على الحساب — Credit',3.2,true,.8);
+ line(2.5);center('شكراً لتعاملكم معنا',3.05,false,.7,'#333');
+ pageEnd();
+ return pages.map((p,index)=>{
+  const canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(p.height*scale);
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,p.height);
+  for(const cmd of p.ops)cmd.draw(ctx,cmd.y);
+  if(pages.length>1)receiptText(ctx,(index+1)+' / '+pages.length,W/2,p.height-3,{size:2.6,color:'#555',align:'center',dir:'ltr'});
+  const image=canvas.toDataURL('image/jpeg',.95);
+  if(!image.startsWith('data:image/jpeg;base64,'))throw Error('تعذر إنشاء صورة الفاتورة.');
+  return {widthMm:W,heightMm:p.height,pxWidth:canvas.width,pxHeight:canvas.height,image};
+ });
+}
+function receiptPdfBytes(pages){
+ const enc=new TextEncoder(),parts=[],offsets=[0];let bytes=0;
+ const append=data=>{const b=typeof data==='string'?enc.encode(data):data;parts.push(b);bytes+=b.byteLength};
+ const object=(n,...segments)=>{offsets[n]=bytes;append(n+' 0 obj\n');for(const s of segments)append(s);append('\nendobj\n')};
+ append('%PDF-1.4\n%');append(Uint8Array.from([226,227,207,211]));append('\n');
+ object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ object(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>');
+ pages.forEach((p,i)=>{
+   const page=3+i*3,content=page+1,image=page+2;
+   const w=(p.widthMm*72/25.4).toFixed(4),h=(p.heightMm*72/25.4).toFixed(4);
+   object(page,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Im0 '+image+' 0 R >> >> /Contents '+content+' 0 R >>');
+   const commands=enc.encode('q\n'+w+' 0 0 '+h+' 0 0 cm\n/Im0 Do\nQ\n');
+   object(content,'<< /Length '+commands.length+' >>\nstream\n',commands,'endstream');
+   const raw=atob(p.image.slice(p.image.indexOf(',')+1)),jpg=new Uint8Array(raw.length);
+   for(let j=0;j<raw.length;j++)jpg[j]=raw.charCodeAt(j);
+   object(image,'<< /Type /XObject /Subtype /Image /Width '+p.pxWidth+' /Height '+p.pxHeight+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream');
+ });
+ const xrefOffset=bytes,size=3+pages.length*3;
+ append('xref\n0 '+size+'\n0000000000 65535 f \n');
+ for(let n=1;n<size;n++)append(String(offsets[n]).padStart(10,'0')+' 00000 n \n');
+ append('trailer\n<< /Size '+size+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF\n');
+ return new Blob(parts,{type:'application/pdf'});
+}
+function makeInvoicePDF(invoice,width=receiptPaper()){
+ const pages=buildReceiptPages(invoice,width);
+ return {pages,blob:receiptPdfBytes(pages),filename:'SFF_BAKERY_'+receiptSafeName(invoice.number)+'_'+receiptPaper(width)+'mm.pdf',width:receiptPaper(width)};
+}
+function receiptStatus(message,error=false){
+ const e=document.getElementById('receiptPdfStatus');
+ if(e){e.textContent=message;e.classList.toggle('error',error);}
+}
+function openInvoicePDF(id,width=receiptPaper()){
+ const x=db.invoices.find(i=>i.id===id);if(!x)return;
+ try{
+  receiptPdfState=makeInvoicePDF(x,width);receiptPdfState.invoiceId=id;
+  modal.innerHTML=`<div class="card receipt-pdf-dialog" style="position:fixed;inset:4% 3%;z-index:50;max-width:580px;margin:auto;overflow:auto">
+  <div class="section-heading"><h3>فاتورة PDF · ${esc(x.number)}</h3><button class="light" onclick="closeModal()">✕</button></div>
+  <label>قياس الفاتورة<select id="receiptPdfSize" onchange="openInvoicePDF(${id},Number(this.value))"><option value="58" ${receiptPaper(width)===58?'selected':''}>58 mm</option><option value="80" ${receiptPaper(width)===80?'selected':''}>80 mm</option></select></label>
+  <div class="receipt-pdf-preview">${receiptPdfState.pages.map(p=>`<img alt="معاينة فاتورة PDF" src="${p.image}" style="width:${p.widthMm===58?'76%':'100%'};max-width:${p.widthMm*5}px;display:block;margin:0 auto 8px;height:auto;box-shadow:0 2px 8px #182d4022">`).join('')}</div>
+  <div id="receiptPdfStatus" class="receipt-pdf-status" role="status">اضغط مشاركة PDF واختر WhatsApp ثم الزبون، أو نزّل الملف.</div>
+  <div class="actions"><button class="primary" onclick="shareReceiptPDF()">📲 مشاركة PDF</button><button class="dark" onclick="downloadReceiptPDF()">↓ تنزيل PDF</button></div>
+  </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+  modal.classList.remove('hidden');
+ }catch(e){receiptPdfState=null;alert('تعذر إنشاء فاتورة PDF: '+e.message);}
+}
+function whatsappInvoice(id){openInvoicePDF(id)}
+function downloadReceiptPDF(){
+ const state=receiptPdfState;if(!state)return;
+ const url=URL.createObjectURL(state.blob),a=document.createElement('a');
+ a.href=url;a.download=state.filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ receiptStatus('تم تجهيز تنزيل PDF. افتح WhatsApp وأرفق الملف كمستند.');
+}
+async function shareReceiptPDF(){
+ const state=receiptPdfState;if(!state)return;
+ try{
+  // Construct the File synchronously and invoke the share sheet from the actual button click.
+  const file=new File([state.blob],state.filename,{type:'application/pdf'});
+  const payload={files:[file]};
+  if(typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare(payload)){
+   await navigator.share(payload);
+   receiptStatus('تمت مشاركة الملف عبر قائمة المشاركة.');
+  }else{downloadReceiptPDF();}
+ }catch(e){
+  if(e?.name==='AbortError'){receiptStatus('تم إلغاء المشاركة. يمكنك إعادة المحاولة أو تنزيل PDF.');return;}
+  receiptStatus('المشاركة المباشرة غير متاحة. استخدم تنزيل PDF وأرسله كمستند في WhatsApp.',true);
+ }
+}
+
 function printInvoice(id){
  let x=db.invoices.find(i=>i.id===id);if(!x)return;
  const rate=Number(db.settings.exchangeRate)||89500;
+ const width=receiptPaper();
  const date=new Date(x.date);
  let rows=x.items.map(i=>`<tr>
    <td class="qty">${i.qty}</td>
@@ -1422,11 +1639,11 @@ function printInvoice(id){
  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head>
  <meta charset="utf-8"><title>${x.number}</title>
  <style>
- @page{size:80mm auto;margin:0}
+ @page{size:${width}mm auto;margin:0}
  *{box-sizing:border-box}
  html,body{margin:0;padding:0;background:#fff}
- body{font-family:Arial,Tahoma,sans-serif;color:#111;width:80mm}
- .receipt{width:80mm;padding:4mm 3.5mm 6mm;margin:0 auto}
+ body{font-family:Arial,Tahoma,sans-serif;color:#111;width:${width}mm}
+ .receipt{width:${width}mm;padding:4mm 2.5mm 6mm;margin:0 auto}
  .center{text-align:center}.shop{font-size:20px;font-weight:bold;margin:0 0 3px}
  .seller{font-size:13px;font-weight:bold}.contact{font-size:10px;margin-top:3px}
  .line{border-top:1px dashed #222;margin:7px 0}
@@ -1443,7 +1660,7 @@ function printInvoice(id){
  .grand{font-size:15px;font-weight:bold;border-top:1px solid #111;border-bottom:1px solid #111;padding:6px 0!important}
  .rate{text-align:center;font-size:9px;margin-top:5px}
  .footer{text-align:center;font-size:10px;margin-top:12px;line-height:1.6}
- @media print{body{width:80mm}.receipt{width:80mm}}
+ @media print{body{width:${width}mm}.receipt{width:${width}mm}}
  </style></head><body><div class="receipt">
  <div class="center">
    <div class="shop">${esc(db.settings.shop||'SFF BAKERY')}</div>
@@ -1493,7 +1710,7 @@ function testPrinter(){
   alert('تم حفظ إعداد الطابعة: '+ip+':'+port+'\n\nملاحظة: المتصفح العادي لا يسمح عادةً بفتح اتصال TCP/9100 مباشرة. للطباعة المباشرة سنستخدم Android Printer Bridge/ESC-POS في نسخة APK.');
 }
 
-function closeModal(){productPhotoVersion++;modal.classList.add('hidden');modal.innerHTML=''}
+function closeModal(){productPhotoVersion++;receiptPdfState=null;modal.classList.add('hidden');modal.innerHTML=''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 // Camera / image barcode scanning, with a local EAN/UPC and Code 128 decoder.
 let cameraStream=null, scanTimer=null, scanGeneration=0, scanTarget='sale', nativeDetector=null;
@@ -1801,7 +2018,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v25",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v26",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -2151,9 +2368,6 @@ updateCategoryFilters();updateStats();renderCart();
  function resetClone(root){
    const find=id=>root.querySelector('#'+id);
    root.querySelector('body')?.classList.remove('nav-open');
-   root.querySelector('link[rel="manifest"]')?.remove();
-   root.querySelector('link[href="./icon-192.png"]')?.remove();
-   root.querySelector('#bakeryServiceWorkerRegistration')?.remove();
    root.querySelectorAll('main section').forEach(n=>n.classList.toggle('hidden',n.id!=='home'));
    root.querySelectorAll('.tabs button[data-page]').forEach(n=>{n.classList.toggle('active',n.dataset.page==='home');if(n.dataset.page==='home')n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
    if(find('menuToggle'))find('menuToggle').setAttribute('aria-expanded','false');
@@ -2328,8 +2542,5 @@ window.bakeryInstallApp=async function(){
  if(/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){alert('في Safari اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية (Add to Home Screen).');return;}
  alert('افتح قائمة Chrome ⋮ ثم Install app / Add to Home screen. إذا لم يظهر الخيار افتح نسخة PWA عبر HTTPS.');
 };
-</script>
-<script id="bakeryServiceWorkerRegistration">
-if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) navigator.serviceWorker.register('./service-worker.js').catch(console.warn);
 </script>
 </body></html>
