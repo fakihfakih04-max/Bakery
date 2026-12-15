@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V26 Mobile</title>
+<title>SFF BAKERY | V28 Mobile</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -278,19 +278,49 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 .receipt-pdf-preview{background:#e9edf0;overflow:auto;max-height:49dvh;border-radius:10px;padding:12px 6px;margin:10px 0;border:1px solid #d9e1e6}
 .receipt-pdf-status{font-size:13px;color:#405365;line-height:1.5;margin:10px 0}
 .receipt-pdf-status.error{color:#9a392a}
+/* The same sale screen becomes an explicit saved-invoice editor. */
+.edit-invoice-banner{background:#fff6e2;border:1px solid #eed19e;padding:11px 12px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0 12px;color:#694b18}
+.edit-invoice-banner b{font-size:14px;display:block;overflow-wrap:anywhere}
+.edit-invoice-banner small{display:block;margin-top:3px;font-size:12px}
+.edit-invoice-banner button{white-space:nowrap}
+#editSaleActions .primary{min-height:46px}
+@media(max-width:520px){.edit-invoice-banner{align-items:flex-start}.edit-invoice-banner button{padding:7px 9px;font-size:12px}.edit-invoice-banner b{font-size:13px}}
+/* Editable per-invoice unit prices, with a paired currency display. */
+.cart-price-editor{display:grid;grid-template-columns:minmax(65px,1fr) minmax(76px,1fr);gap:6px;min-width:150px;direction:ltr}
+.cart-price-field{position:relative;display:flex;flex-direction:column;gap:2px;margin:0!important;font-size:10px;color:#546577;line-height:1.2}
+.cart-price-field span{font-weight:700;direction:ltr;white-space:nowrap}
+#cartTable .cart-price-field input{min-width:0;width:100%;padding:7px 5px!important;text-align:left;direction:ltr;font-size:12px;font-weight:700;background:#f7fafb;border:1px solid #becfda;margin:0;border-radius:6px}
+#cartTable .cart-price-field input:focus{background:#fff;border-color:#0f8179;outline:2px solid #d1ebe8}
+.cart-line-total{white-space:nowrap;display:flex;flex-direction:column;gap:2px}
+.cart-line-total small{font-size:11px;color:var(--muted);white-space:nowrap}
+#cartTable .cart-qty-label{display:none}
+@media(max-width:760px){
+ #cartTable tr{grid-template-columns:minmax(65px,.8fr) minmax(0,1.7fr) auto;gap:7px 8px}
+ #cartTable td:nth-child(3){grid-column:1;grid-row:3;align-self:start}
+ #cartTable td:nth-child(4){grid-column:2/-1;grid-row:3}
+ #cartTable td:nth-child(4)::before{content:none}
+ #cartTable td:nth-child(5){grid-column:1/3;grid-row:4;display:flex;align-items:center;gap:5px}
+ #cartTable td:nth-child(5)::before{content:"المجموع:";color:var(--muted)}
+ #cartTable td:nth-child(6){grid-column:3;grid-row:4}
+ #cartTable .cart-qty-label{display:block;font-size:10px;color:#546577;font-weight:700;margin-bottom:2px}
+ #cartTable .cart-price-editor{min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #cartTable .cart-price-field input{font-size:14px;min-height:38px}
+ #cartTable .cart-qty-input{min-height:38px}
+ .cart-line-total{flex-direction:row;flex-wrap:wrap;gap:4px;white-space:normal}
+}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="top-main"><button class="menu-toggle" id="menuToggle" type="button" onclick="toggleNav()" aria-label="فتح القائمة" aria-expanded="false">☰</button><span class="bakery-logo top-logo" aria-hidden="true"><span class="bakery-loaf"><i></i><i></i><i></i></span></span><div><h1 id="pageTitle">لوحة التحكم</h1><small>SFF BAKERY · نظام بيع وتوزيع الخبز</small></div></div>
-  <div class="top-actions"><span class="top-date" id="topDate"></span><button class="primary" onclick="show('sale')">＋ فاتورة جديدة</button></div>
+  <div class="top-actions"><span class="top-date" id="topDate"></span><button class="primary" onclick="startNewSale()">＋ فاتورة جديدة</button></div>
 </header>
 
 <main class="wrap">
 <div id="portableConflictBanner" class="portable-alert hidden" role="status"><span id="portableConflictMessage"></span><button class="light" onclick="bakeryUseEmbedded()">فتح بيانات الملف بدلاً من المحلية</button></div>
 <div id="portableWarning" class="portable-alert hidden" role="alert"></div>
 <section id="home">
-  <div class="page-hero"><div><h2>SFF BAKERY</h2><p>تابع المبيعات والطلبات والمخزون من مكان واحد.</p></div><button class="hero-button" onclick="show('sale')">＋ بدء عملية بيع</button></div>
+  <div class="page-hero"><div><h2>SFF BAKERY</h2><p>تابع المبيعات والطلبات والمخزون من مكان واحد.</p></div><button class="hero-button" onclick="startNewSale()">＋ بدء عملية بيع</button></div>
   <div class="storage-dashboard"><span id="portableDashboardState"></span><div><button class="primary" onclick="bakeryInstallApp()">＋ تثبيت التطبيق</button><button class="light" onclick="bakeryDownloadPortable()">↓ حفظ الملف مع البيانات</button><button class="light" onclick="show('settings');document.getElementById('portablePanel').scrollIntoView({block:'start'})">إدارة التخزين</button></div></div>
   <div class="section-heading"><h2>ملخص اليوم</h2><span class="muted" id="homeDate"></span></div>
   <div class="grid">
@@ -315,7 +345,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 </section>
 
 <section id="sale" class="hidden">
-  <div class="card"><h3>🧾 فاتورة جديدة</h3>
+  <div class="card"><h3 id="saleModeTitle">🧾 فاتورة جديدة</h3>
+    <div id="invoiceEditBanner" class="edit-invoice-banner hidden" role="status"><div><b id="invoiceEditNumber"></b><small id="invoiceEditOriginalTotal"></small></div><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء التعديل</button></div>
     <label>الزبون<select id="saleCustomer"></select></label>
     <label for="barcodeInput">Barcode</label>
     <div class="barcode-sale-row"><input id="barcodeInput" class="barcode" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="امسح أو اكتب الباركود"><button type="button" class="light" onclick="addBarcode()">إضافة</button><button type="button" class="primary" onclick="scanBarcode('sale')">📷 Scan</button></div>
@@ -330,11 +361,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <div class="card" id="saleCartPanel">
     <div class="section-heading"><h3>محتويات الفاتورة</h3><button class="light" onclick="clearCart()">🗑️ تفريغ</button></div>
     <div id="cartEmpty" class="muted">لم تتم إضافة منتجات بعد.</div>
-    <table id="cartTable" class="hidden"><thead><tr><th>Barcode</th><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody></tbody></table>
+    <div id="cartPriceHint" class="muted hidden" style="margin:7px 0 11px">عدّل سعر الوحدة بالدولار أو الليرة. التعديل لهذه الفاتورة فقط.</div>
+    <table id="cartTable" class="hidden"><thead><tr><th>Barcode</th><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead><tbody></tbody></table>
     <div class="row" style="margin-top:12px"><span class="total">الإجمالي</span><span class="total"><span id="cartTotalLBP">0 ل.ل</span><br><small id="cartTotal">$0.00</small></span></div>
-    <div class="actions" style="margin-top:12px"><button class="primary" onclick="saveInvoice('cash')">💵 حفظ كاش</button><button class="dark" onclick="saveInvoice('credit')">📒 على الحساب</button></div>
+    <div class="actions" id="newSaleActions" style="margin-top:12px"><button class="primary" onclick="saveInvoice('cash')">💵 حفظ كاش</button><button class="dark" onclick="saveInvoice('credit')">📒 على الحساب</button></div>
+    <div id="editSaleActions" class="hidden" style="margin-top:12px"><label>طريقة الدفع<select id="editInvoicePayment"><option value="cash">كاش</option><option value="credit">على الحساب</option></select></label><div class="actions"><button type="button" class="primary" onclick="saveInvoice(document.getElementById('editInvoicePayment').value)">💾 حفظ التعديل</button><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء</button></div></div>
   </div>
-  <div class="sale-dock" id="saleDock"><button type="button" class="primary" onclick="document.getElementById('saleCartPanel').scrollIntoView({behavior:'smooth',block:'start'})"><span>🧾 الفاتورة</span><b id="saleDockCount">0</b><span id="saleDockTotal">0 ل.ل</span><span id="saleDockUSD">$0.00</span></button></div>
+  <div class="sale-dock" id="saleDock"><button type="button" class="primary" onclick="document.getElementById('saleCartPanel').scrollIntoView({behavior:'smooth',block:'start'})"><span id="saleDockLabel">🧾 الفاتورة</span><b id="saleDockCount">0</b><span id="saleDockTotal">0 ل.ل</span><span id="saleDockUSD">$0.00</span></button></div>
 </section>
 
 <section id="products" class="hidden">
@@ -507,7 +540,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <div class="brand bakery-brand"><span class="bakery-logo" role="img" aria-label="شعار SFF Bakery"><span class="bakery-loaf"><i></i><i></i><i></i></span></span><div><div class="bakery-wordmark"><strong>SFF</strong><span>BAKERY</span></div><span class="brand-sub">نظام إدارة وتوزيع الخبز</span></div></div>
   <div class="nav-group">العمليات</div>
   <button data-page="home" class="active" aria-current="page" onclick="show('home',this)"><span class="nav-icon">⌂</span>لوحة التحكم</button>
-  <button data-page="sale" class="" onclick="show('sale',this)"><span class="nav-icon">🧾</span>فاتورة جديدة</button>
+  <button data-page="sale" class="" onclick="startNewSale()"><span class="nav-icon">🧾</span>فاتورة جديدة</button>
   <button data-page="orders" class="" onclick="show('orders',this)"><span class="nav-icon">📋</span>طلبات اليوم</button>
   <button data-page="invoices" class="" onclick="show('invoices',this)"><span class="nav-icon">▤</span>سجل المبيعات</button>
   <button data-page="route" class="" onclick="show('route',this)"><span class="nav-icon">🚚</span>التوزيع</button>
@@ -519,7 +552,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V26 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V28 MOBILE</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -584,6 +617,7 @@ if(!bootstrapWarning){
 }
 // A conflict never silently replaces the device database.
 let cart=[];
+let invoiceEditSession=null;
 function commitBakeryData(next){
  const current=next.portableMeta||db.portableMeta||{id:bakeryId(),revision:0};
  const candidate={...next,portableMeta:{id:current.id||bakeryId(),revision:(Number(current.revision)||0)+1,modifiedAt:new Date().toISOString(),writeId:bakeryId()}};
@@ -713,7 +747,7 @@ function renderRoute(){
 }
 function callCustomer(phone){ location.href='tel:'+phone.replace(/[^0-9+]/g,''); }
 function newCustomerOrder(customerId){
-  show('sale');
+  if(!startNewSale())return;
   setTimeout(()=>{ if(saleCustomer) saleCustomer.value=customerId; if(typeof renderSaleProducts==='function')renderSaleProducts(); },0);
 }
 function toggleNav(force){
@@ -723,6 +757,10 @@ function toggleNav(force){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!document.getElementById('scannerOverlay').classList.contains('hidden'))closeScanner();else if(!modal.classList.contains('hidden'))closeModal();else toggleNav(false)}});
 function show(id,btn){
+ if(invoiceEditSession&&id!=='sale'){
+  if(!confirm('إلغاء تعديل الفاتورة الحالية؟ التعديلات غير المحفوظة لن تُطبّق.'))return false;
+  restoreInvoiceEditDraft();
+ }
  document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));
  document.getElementById(id).classList.remove('hidden');
  document.querySelectorAll('.tabs button[data-page]').forEach(x=>{const active=x.dataset.page===id;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
@@ -730,7 +768,7 @@ function show(id,btn){
  document.getElementById('pageTitle').textContent=navItem?Array.from(navItem.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim():id;
  toggleNav(false);window.scrollTo(0,0);
  updateCategoryFilters();
- if(id==='sale'){ fillCustomers(); renderSaleProducts(); }
+ if(id==='sale'){fillCustomers();syncInvoiceEditUI();renderSaleProducts();renderCart();}
  if(id==='products') renderProducts();
  if(id==='categories') renderCategories();
  if(id==='customers') renderCustomers();
@@ -740,7 +778,7 @@ function show(id,btn){
  if(id==='orders') renderOrders();
  if(id==='payments') renderPayments();
  if(id==='inventory') renderInventory();
- updateStats();
+ updateStats();return true;
 }
 function updateStats(){
  let a=db.invoices.filter(x=>x.date.slice(0,10)===today());
@@ -758,6 +796,7 @@ function fillCustomers(){
  const select=document.getElementById('saleCustomer'),selected=select.value;
  select.innerHTML=db.customers.map(c=>`<option value="${c.id}">${esc(c.name)}${c.phone?' — '+esc(c.phone):''}</option>`).join('');
  if(db.customers.some(c=>String(c.id)===selected))select.value=selected;
+ else if(invoiceEditSession)select.value='';
 }
 function renderSaleProducts(){
   const q=normalizeBarcode(document.getElementById('saleSearch')?.value||'').toLowerCase(),filter=document.getElementById('saleCategoryFilter')?.value||'';
@@ -776,10 +815,14 @@ function normalizeBarcode(raw){
 function addProductById(id){
  const p=db.products.find(x=>x.id===id);
  if(!p)return false;
- const item=cart.find(x=>x.productId===p.id);
- if(item)item.qty++;else cart.push({productId:p.id,name:p.name,barcode:p.barcode,price:p.price,qty:1});
+ const item=cart.find(x=>String(x.productId)===String(p.id));
+ if(item)item.qty=Number(item.qty)+1;
+ else{
+  const old=invoiceEditSession?.original.items.find(x=>String(x.productId)===String(p.id));
+  cart.push(old?{...old,qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,price:p.price,qty:1});
+ }
  renderCart();
- const qty=cart.find(x=>x.productId===p.id).qty;
+ const qty=cart.find(x=>String(x.productId)===String(p.id)).qty;
  saleFeedback('✓ '+p.name+' — الكمية: '+qty+' | أضيف إلى الفاتورة');
  try{navigator.vibrate?.(35)}catch(_){}
  return true;
@@ -813,7 +856,7 @@ function processSaleScan(raw){
  }
  // The same product ID always merges into its existing cart line, independent of barcode format.
  if(!addProductById(p.id))return {ok:false,message:'المنتج غير متاح.'};
- const quantity=cart.find(item=>item.productId===p.id).qty;
+ const quantity=cart.find(item=>String(item.productId)===String(p.id)).qty;
  scanBeep(true);
  return {ok:true,message:'✓ '+p.name+' — الكمية في الفاتورة: '+quantity};
 }
@@ -840,22 +883,77 @@ barcodeField.addEventListener('input',()=>{
  }
 });
 
-function renderCart(){
- cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
- cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}</td><td><input style="width:70px" type="number" min="1" value="${x.qty}" onchange="cart[${i}].qty=Math.max(1,+this.value);renderCart()"></td><td>${money(x.price)}</td><td>${money(x.price*x.qty)}</td><td><button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></td></tr>`).join('');
- const cartUSD=cart.reduce((s,x)=>s+x.price*x.qty,0);
+function cartUnitUSD(price){
+ const value=Number(price);return Number.isFinite(value)?String(Number(value.toFixed(6))):'';
+}
+function cartUnitLBP(price){return String(Math.round(usdToLBP(Number(price))))}
+function renderCartTotals(){
+ const cartUSD=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
  cartTotal.textContent=money(cartUSD);
- const ctl=document.getElementById('cartTotalLBP'); if(ctl) ctl.textContent=moneyLBP(usdToLBP(cartUSD));
+ const ctl=document.getElementById('cartTotalLBP');if(ctl)ctl.textContent=moneyLBP(usdToLBP(cartUSD));
  document.getElementById('saleDockCount').textContent=cart.reduce((n,x)=>n+Number(x.qty),0);
  document.getElementById('saleDockTotal').textContent=moneyLBP(usdToLBP(cartUSD));
  document.getElementById('saleDockUSD').textContent=money(cartUSD);
  if(typeof renderScannerCart==='function')renderScannerCart();
 }
-function clearCart(){cart=[];renderCart();document.getElementById('saleStatus').classList.add('hidden')}
+function syncCartLine(index){
+ const item=cart[index];if(!item)return;
+ const el=id=>document.getElementById(id),qty=el('cartQty'+index),usd=el('cartPriceUSD'+index),lbp=el('cartPriceLBP'+index),totalUSD=el('cartLineUSD'+index),totalLBP=el('cartLineLBP'+index);
+ if(qty)qty.value=String(item.qty);
+ if(usd)usd.value=cartUnitUSD(item.price);
+ if(lbp)lbp.value=cartUnitLBP(item.price);
+ if(totalUSD)totalUSD.textContent=money(item.price*item.qty);
+ if(totalLBP)totalLBP.textContent=moneyLBP(usdToLBP(item.price*item.qty));
+ renderCartTotals();
+}
+function renderCart(){
+ cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
+ document.getElementById('cartPriceHint')?.classList.toggle('hidden',!cart.length);
+ cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}</td>
+ <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="number" inputmode="decimal" min="0.000001" step="any" value="${esc(x.qty)}" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
+ <td><div class="cart-price-editor"><label class="cart-price-field"><span>USD $</span><input id="cartPriceUSD${i}" aria-label="سعر الوحدة بالدولار ${esc(x.name)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(cartUnitUSD(x.price))}" onchange="setCartPrice(${i},'USD',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label>
+ <label class="cart-price-field"><span>LBP ل.ل</span><input id="cartPriceLBP${i}" aria-label="سعر الوحدة بالليرة ${esc(x.name)}" type="number" inputmode="numeric" min="0" step="1" value="${esc(cartUnitLBP(x.price))}" onchange="setCartPrice(${i},'LBP',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label></div></td>
+ <td><div class="cart-line-total"><b id="cartLineUSD${i}">${money(x.price*x.qty)}</b><small id="cartLineLBP${i}">${moneyLBP(usdToLBP(x.price*x.qty))}</small></div></td><td><button type="button" class="danger" aria-label="حذف الصنف" onclick="removeCartItem(${i})">حذف ×</button></td></tr>`).join('');
+ renderCartTotals();
+}
+function setCartQuantity(index,value){
+ const item=cart[index],q=Number(value);
+ if(!item)return;
+ if(!Number.isFinite(q)||q<=0){saleFeedback('أدخل كمية أكبر من صفر، أو اضغط حذف لإزالة الصنف.',true);syncCartLine(index);return}
+ item.qty=q;syncCartLine(index);
+}
+function setCartPrice(index,currency,value){
+ const item=cart[index];if(!item)return false;
+ const raw=String(value??'').trim(),number=Number(raw),rate=Number(db.settings.exchangeRate)||89500;
+ if(!raw||!Number.isFinite(number)||number<0||!['USD','LBP'].includes(currency)||!Number.isFinite(rate)||rate<=0||(currency==='LBP'&&!Number.isInteger(number))){
+  saleFeedback('أدخل سعر وحدة صحيحاً، لا يقل عن صفر. سعر الليرة يجب أن يكون رقماً صحيحاً.',true);
+  syncCartLine(index);return false;
+ }
+ const usd=currency==='LBP'?number/rate:number;
+ if(!Number.isFinite(usd)||!Number.isFinite(usd*Number(item.qty))||!Number.isFinite(usd*rate)){
+  saleFeedback('السعر كبير جداً أو غير صحيح.',true);syncCartLine(index);return false;
+ }
+ // Only the invoice line changes; do not mutate db.products or the product catalogue price.
+ item.price=usd;
+ syncCartLine(index);
+ saleFeedback('✓ تم تعديل سعر '+item.name+' لهذه الفاتورة فقط.');
+ return true;
+}
+
+function removeCartItem(index){
+ if(!cart[index])return;
+ const item=cart[index];cart.splice(index,1);renderCart();
+ saleFeedback('تم حذف '+item.name+' من الكارت.');
+}
+function clearCart(){
+ if(invoiceEditSession&&cart.length&&!confirm('تفريغ جميع أصناف الفاتورة المعدلة؟'))return;
+ cart=[];renderCart();document.getElementById('saleStatus').classList.add('hidden')
+}
 function saveInvoice(payment){
+ if(invoiceEditSession)return saveEditedInvoice(invoiceEditSession.original.id,payment,cart,document.getElementById('saleCustomer').value);
  if(!cart.length)return alert('أضف منتجاً أولاً.');
  // Negative stock is permitted for bakery sales. Never silently clamp quantities to zero.
- for(const it of cart){if(!Number.isFinite(Number(it.qty))||Number(it.qty)<=0)return alert('كمية غير صحيحة: '+it.name);}
+ for(const it of cart){if(!Number.isFinite(Number(it.qty))||Number(it.qty)<=0||!Number.isFinite(Number(it.price))||Number(it.price)<0)return alert('كمية أو سعر غير صحيح: '+it.name);}
  let cid=+saleCustomer.value, c=db.customers.find(x=>x.id===cid), total=cart.reduce((s,x)=>s+x.price*x.qty,0);
  let inv={id:Date.now(),number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,items:cart.map(x=>({...x}))};
  db.invoices.unshift(inv);
@@ -1224,79 +1322,126 @@ function deleteInvoice(id){
   alert('تم حذف الفاتورة واسترجاع الكمية للمخزون ✅');
 }
 
-function editInvoice(id){
-  const x=db.invoices.find(i=>i.id===id);
-  if(!x)return;
-  const customers=db.customers.map(c=>`<option value="${c.id}" ${String(c.id)===String(x.customerId)?'selected':''}>${esc(c.name)}</option>`).join('');
-  const rows=x.items.map((it,i)=>`
-    <div class="card" style="margin:8px 0;padding:10px">
-      <b>${esc(it.name)}</b>
-      <div class="muted barcode">${esc(it.barcode)}</div>
-      <label>الكمية<input id="editQty${i}" type="number" min="1" value="${it.qty}"></label>
-    </div>`).join('');
-  modal.innerHTML=`<div class="card" style="position:fixed;inset:5% 5%;z-index:50;max-width:700px;margin:auto;overflow:auto">
-    <h3>✏️ تعديل ${x.number}</h3>
-    <label>الزبون<select id="editCustomer">${customers}</select></label>
-    ${rows}
-    <label>طريقة الدفع<select id="editPayment">
-      <option value="cash" ${x.payment==='cash'?'selected':''}>كاش</option>
-      <option value="credit" ${x.payment==='credit'?'selected':''}>على الحساب</option>
-    </select></label>
-    <div class="invoice-box"><b>الإجمالي الحالي: ${moneyLBP(usdToLBP(x.total))} — ${money(x.total)}</b></div>
-    <div class="actions" style="margin-top:10px">
-      <button class="primary" onclick="saveEditedInvoice(${x.id})">💾 حفظ التعديل</button>
-      <button class="light" onclick="closeModal()">إلغاء</button>
-    </div>
-  </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
-  modal.classList.remove('hidden');
+function syncInvoiceEditUI(){
+ const edit=invoiceEditSession,editing=!!edit;
+ const el=id=>document.getElementById(id);
+ el('saleModeTitle').textContent=editing?'✏️ تعديل '+edit.original.number:'🧾 فاتورة جديدة';
+ el('invoiceEditBanner').classList.toggle('hidden',!editing);
+ el('newSaleActions').classList.toggle('hidden',editing);
+ el('editSaleActions').classList.toggle('hidden',!editing);
+ el('saleDockLabel').textContent=editing?'✏️ تعديل الفاتورة':'🧾 الفاتورة';
+ el('invoiceEditNumber').textContent=editing?'تعديل الفاتورة '+edit.original.number:'';
+ el('invoiceEditOriginalTotal').textContent=editing?'الإجمالي قبل التعديل: '+moneyLBP(usdToLBP(edit.original.total))+' · '+money(edit.original.total):'';
+ if(!el('sale').classList.contains('hidden'))el('pageTitle').textContent=editing?'تعديل '+edit.original.number:'فاتورة جديدة';
 }
-
-function saveEditedInvoice(id){
-  const original=db.invoices.find(i=>i.id===id);
-  if(!original)return;
-  const customerId=Number(document.getElementById('editCustomer')?.value);
-  const payment=document.getElementById('editPayment')?.value;
-  const selected=db.customers.find(c=>c.id===customerId);
-  if(!selected)return alert('اختر زبوناً صحيحاً.');
-  if(!['cash','credit'].includes(payment))return alert('اختر طريقة الدفع.');
-  const newItems=[];
-  for(const [i,item] of original.items.entries()){
-    const field=document.getElementById('editQty'+i);
-    const q=Number(field?.value);
-    if(!field||!Number.isFinite(q)||q<=0)return alert('أدخل كمية صحيحة للمنتج: '+item.name);
-    newItems.push({...item,qty:q});
+function captureSaleDraft(){
+ const el=id=>document.getElementById(id);
+ return {cart:cart.map(i=>({...i})),customer:el('saleCustomer').value,search:el('saleSearch').value,category:el('saleCategoryFilter').value,barcode:el('barcodeInput').value};
+}
+function restoreInvoiceEditDraft(){
+ if(!invoiceEditSession)return;
+ const draft=invoiceEditSession.draft;
+ invoiceEditSession=null;
+ clearTimeout(barcodeIdleTimer);barcodeIdleTimer=null;
+ closeScanner();cart=draft.cart.map(i=>({...i}));fillCustomers();
+ const el=id=>document.getElementById(id);
+ if(db.customers.some(c=>String(c.id)===draft.customer))el('saleCustomer').value=draft.customer;
+ else el('saleCustomer').value=String(db.customers[0]?.id??'');
+ el('saleSearch').value=draft.search;el('saleCategoryFilter').value=draft.category;el('barcodeInput').value=draft.barcode;
+ el('saleStatus').classList.add('hidden');
+ syncInvoiceEditUI();renderCart();renderSaleProducts();
+}
+function startNewSale(){
+ if(invoiceEditSession){
+  if(!confirm('إلغاء تعديل الفاتورة الحالية والرجوع إلى فاتورة جديدة؟'))return false;
+  restoreInvoiceEditDraft();
+ }
+ return show('sale');
+}
+function cancelInvoiceEdit(){
+ if(!invoiceEditSession)return;
+ if(!confirm('إلغاء التعديل والاحتفاظ بالفاتورة الأصلية دون أي تغيير؟'))return;
+ const origin=invoiceEditSession.origin;
+ restoreInvoiceEditDraft();show(origin);
+}
+function editInvoice(id){
+ const x=db.invoices.find(i=>i.id===id);
+ if(!x)return alert('الفاتورة غير موجودة.');
+ if(invoiceEditSession){
+  if(invoiceEditSession.original.id===id){show('sale');return;}
+  if(!confirm('إلغاء التعديل الحالي وفتح فاتورة أخرى؟'))return;
+  restoreInvoiceEditDraft();
+ }
+ const origin=document.getElementById('orders').classList.contains('hidden')?'invoices':'orders';
+ // Keep a previously started new-sale cart separate from this editor.
+ invoiceEditSession={original:JSON.parse(JSON.stringify(x)),origin,draft:captureSaleDraft()};
+ clearTimeout(barcodeIdleTimer);barcodeIdleTimer=null;
+ closeModal();closeScanner();
+ cart=x.items.map(item=>({...item,qty:Number(item.qty),price:Number(item.price)}));
+ const el=id=>document.getElementById(id);
+ el('saleSearch').value='';el('saleCategoryFilter').value='';el('barcodeInput').value='';
+ el('saleStatus').classList.add('hidden');
+ show('sale');
+ el('saleCustomer').value=String(x.customerId);
+ if(!db.customers.some(c=>String(c.id)===String(x.customerId))){
+  // Missing master-data customer must be explicitly selected, not silently changed.
+  const option=document.createElement('option');option.value='';option.textContent='اختر الزبون من جديد';option.disabled=true;el('saleCustomer').prepend(option);el('saleCustomer').value='';
+ }
+ el('editInvoicePayment').value=x.payment==='credit'?'credit':'cash';
+ syncInvoiceEditUI();renderCart();
+}
+function saveEditedInvoice(id,payment,newCart,customerValue){
+ const original=db.invoices.find(i=>i.id===id);
+ if(!original){alert('الفاتورة غير موجودة. لم يتم الحفظ.');return false;}
+ if(invoiceEditSession&&JSON.stringify(original)!==JSON.stringify(invoiceEditSession.original)){
+  alert('تغيّرت الفاتورة الأصلية. ألغِ التعديل وافتحها من جديد.');return false;
+ }
+ const customerId=Number(customerValue);
+ const selected=db.customers.find(c=>c.id===customerId&&String(customerValue).trim()!=='');
+ if(!selected){alert('اختر زبوناً صحيحاً.');return false;}
+ if(!['cash','credit'].includes(payment)){alert('اختر طريقة الدفع.');return false;}
+ if(!Array.isArray(newCart)||!newCart.length){alert('لا يمكن حفظ فاتورة فارغة. أضف صنفاً واحداً على الأقل، أو استخدم حذف الفاتورة من السجل.');return false;}
+ const newItems=[];
+ for(const item of newCart){
+  const qty=Number(item.qty),price=Number(item.price);
+  if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0||!Number.isSafeInteger(Number(item.productId))){
+   alert('تحقق من الكمية والسعر للمنتج: '+item.name);return false;
   }
-  const oldQty=new Map(),newQty=new Map();
-  for(const item of original.items){const k=String(item.productId);oldQty.set(k,(oldQty.get(k)||0)+Number(item.qty||0));}
-  for(const item of newItems){const k=String(item.productId);newQty.set(k,(newQty.get(k)||0)+Number(item.qty));}
-  const total=newItems.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
-  if(!Number.isFinite(total))return alert('الإجمالي غير صحيح.');
-  const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:newItems,total};
-  // Move the invoice debit between accounts, never clamp away a previously received payment.
-  // If the old customer already paid, the resulting negative balance is a credit in their favor.
-  const balanceDelta=new Map();
-  if(original.payment==='credit')balanceDelta.set(original.customerId,-Number(original.total||0));
-  if(payment==='credit')balanceDelta.set(customerId,(balanceDelta.get(customerId)||0)+total);
-  const customers=db.customers.map(c=>balanceDelta.has(c.id)?{...c,balance:Number(c.balance||0)+balanceDelta.get(c.id)}:c);
-  const moves=[];
-  const products=db.products.map(p=>{
-    const k=String(p.id),delta=(oldQty.get(k)||0)-(newQty.get(k)||0);
-    if(!delta)return p;
-    const oldStock=Number(p.stock||0),newStock=oldStock+delta;
-    moves.push({id:Date.now()+Math.random(),date:new Date().toISOString(),productId:p.id,product:p.name,type:delta>0?'in':'out',amount:Math.abs(delta),oldStock,newStock,note:'تعديل '+original.number});
-    return {...p,stock:newStock};
-  });
-  // Negative stock is allowed here too, exactly as in a new sale.
-  const next={...db,customers,products,invoices:db.invoices.map(i=>i.id===id?updated:i),stockMoves:[...moves,...db.stockMoves]};
-  if(!saveNextDatabase(next))return;
-  closeModal();
-  // An old customer-name filter must not hide the very invoice just edited.
-  for(const fieldId of ['invoiceSearch','orderSearch']){
-    const field=document.getElementById(fieldId),q=field?.value.trim().toLowerCase();
-    if(q&&!updated.number.toLowerCase().includes(q)&&!updated.customer.toLowerCase().includes(q))field.value='';
-  }
-  updateStats();renderInvoices();renderOrders();renderInventory();
-  alert('تم حفظ تعديل الفاتورة '+updated.number+' للزبون '+updated.customer+' ✅');
+  newItems.push({...item,qty,price});
+ }
+ const oldQty=new Map(),newQty=new Map();
+ for(const item of original.items){const k=String(item.productId);oldQty.set(k,(oldQty.get(k)||0)+Number(item.qty||0));}
+ for(const item of newItems){const k=String(item.productId);newQty.set(k,(newQty.get(k)||0)+Number(item.qty));}
+ const total=newItems.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
+ if(!Number.isFinite(total)){alert('الإجمالي غير صحيح.');return false;}
+ // Keep the same invoice ID, number and date. This is an update, not a second sale.
+ const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:newItems,total};
+ const balanceDelta=new Map();
+ if(original.payment==='credit')balanceDelta.set(String(original.customerId),-Number(original.total||0));
+ if(payment==='credit'){
+  const k=String(customerId);balanceDelta.set(k,(balanceDelta.get(k)||0)+total);
+ }
+ const customers=db.customers.map(c=>balanceDelta.has(String(c.id))?{...c,balance:Number(c.balance||0)+balanceDelta.get(String(c.id))}:c);
+ const moves=[];
+ const products=db.products.map(p=>{
+  const k=String(p.id),delta=(oldQty.get(k)||0)-(newQty.get(k)||0);
+  if(!delta)return p;
+  const oldStock=Number(p.stock||0),newStock=oldStock+delta;
+  moves.push({id:Date.now()+Math.random(),date:new Date().toISOString(),productId:p.id,product:p.name,type:delta>0?'in':'out',amount:Math.abs(delta),oldStock,newStock,note:'تعديل '+original.number});
+  return {...p,stock:newStock};
+ });
+ // Deleted lines are returned to stock, new lines are deducted, and negative stock remains permitted.
+ const next={...db,customers,products,invoices:db.invoices.map(i=>i.id===id?updated:i),stockMoves:[...moves,...db.stockMoves]};
+ if(!saveNextDatabase(next))return false;
+ const origin=invoiceEditSession?.origin||'invoices';
+ restoreInvoiceEditDraft();
+ for(const fieldId of ['invoiceSearch','orderSearch']){
+  const field=document.getElementById(fieldId),q=field?.value.trim().toLowerCase();
+  if(q&&!updated.number.toLowerCase().includes(q)&&!updated.customer.toLowerCase().includes(q))field.value='';
+ }
+ updateStats();renderInvoices();renderOrders();renderInventory();show(origin);
+ alert('تم حفظ تعديل الفاتورة '+updated.number+' للزبون '+updated.customer+' ✅');
+ return true;
 }
 
 function renderOrders(){
@@ -1952,7 +2097,7 @@ async function scanBarcode(target='sale'){
  scanTarget=target==='product'?'product':'sale';scanGate=createScanGate();
  const selling=scanTarget==='sale';
  const overlay=document.getElementById('scannerOverlay');
- overlay.innerHTML=`<div class="scanner-dialog card"><div class="section-heading"><h3>${selling?'سكان متواصل — فاتورة جديدة':'مسح Barcode — تعريف المنتج'}</h3><button class="light" onclick="closeScanner()" aria-label="إغلاق">✕</button></div><div class="scan-video-frame"><video id="barcodeVideo" autoplay playsinline muted></video><div class="scan-line" aria-hidden="true"></div></div><p id="scanStatus" role="status" aria-live="polite">جارٍ فتح الكاميرا…</p>
+ overlay.innerHTML=`<div class="scanner-dialog card"><div class="section-heading"><h3>${selling?(invoiceEditSession?'سكان متواصل — تعديل '+esc(invoiceEditSession.original.number):'سكان متواصل — فاتورة جديدة'):'مسح Barcode — تعريف المنتج'}</h3><button class="light" onclick="closeScanner()" aria-label="إغلاق">✕</button></div><div class="scan-video-frame"><video id="barcodeVideo" autoplay playsinline muted></video><div class="scan-line" aria-hidden="true"></div></div><p id="scanStatus" role="status" aria-live="polite">جارٍ فتح الكاميرا…</p>
  ${selling?`<div class="scan-live-cart"><div class="scan-live-head"><b>الكارت · <span id="scanCartCount">0 قطعة</span></b><span class="scan-live-total" id="scanCartTotal"></span></div><div id="scanCartItems" class="scan-live-items"></div></div><button class="primary scan-finish" onclick="closeScanner(true)">✓ تم — عرض الفاتورة</button>`:''}
  <div class="scanner-actions" style="margin-top:8px"><label class="photo-select">📷 تصوير باركود<input type="file" accept="image/*" capture="environment" onclick="unlockScanAudio()" onchange="scanBarcodeImage(this)"></label><label class="photo-select">🖼️ من الاستوديو<input type="file" accept="image/*" onclick="unlockScanAudio()" onchange="scanBarcodeImage(this)"></label><button class="light" onclick="scanBarcode(scanTarget)">إعادة تشغيل الكاميرا</button></div><div class="scan-manual-row"><input class="barcode" id="scanManual" placeholder="أو اكتب الباركود" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitManualScan()}"><button class="primary" onclick="submitManualScan()">إضافة</button></div><p class="muted scan-help">${selling?'ابعد المنتج عن الكاميرا بعد صوت التأكيد. لقطعة ثانية من نفس المنتج، وجّه الباركود مجدداً بعد إبعاده.':'وجّه الكاميرا نحو خطوط الباركود بإضاءة جيدة.'}</p></div>`;
  overlay.classList.remove('hidden');renderScannerCart();
@@ -2018,7 +2163,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v26",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v28",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -2377,6 +2522,12 @@ updateCategoryFilters();updateStats();renderCart();
    for(const id of ['productCategoryFilter','saleCategoryFilter','stockCategoryFilter']){const e=find(id);if(e)e.innerHTML='<option value="">كل الفئات</option>'}
    const cartTable=find('cartTable');if(cartTable){cartTable.classList.add('hidden');const tbody=cartTable.querySelector('tbody');if(tbody)tbody.textContent=''}
    find('cartEmpty')?.classList.remove('hidden');
+   find('cartPriceHint')?.classList.add('hidden');
+   find('invoiceEditBanner')?.classList.add('hidden');find('editSaleActions')?.classList.add('hidden');find('newSaleActions')?.classList.remove('hidden');
+   if(find('saleModeTitle'))find('saleModeTitle').textContent='🧾 فاتورة جديدة';
+   if(find('saleDockLabel'))find('saleDockLabel').textContent='🧾 الفاتورة';
+   if(find('invoiceEditNumber'))find('invoiceEditNumber').textContent='';
+   if(find('invoiceEditOriginalTotal'))find('invoiceEditOriginalTotal').textContent='';
    const dynamicText={pageTitle:'لوحة التحكم',todaySales:'$0.00',todayInvoices:'0',todayCash:'$0.00',todayCredit:'$0.00',todaySalesLBP:'0 ل.ل',todayCashLBP:'0 ل.ل',todayCreditLBP:'0 ل.ل',rateHome:'89,500',cartTotal:'$0.00',cartTotalLBP:'0 ل.ل',saleDockCount:'0',saleDockTotal:'0 ل.ل',saleDockUSD:'$0.00',routeCustomers:'0',routeDelivered:'0',routePending:'0',routeSales:'$0',repTotalLBP:'0 ل.ل',repTotalUSD:'$0.00',repCashLBP:'0 ل.ل',repCashUSD:'$0.00',repCreditLBP:'0 ل.ل',repCreditUSD:'$0.00',repInvoices:'0',repDelivered:'0',repPending:'0',payTotalBalance:'0 ل.ل',payToday:'0 ل.ل',invProducts:'0',invQty:'0',invLow:'0'};
    for(const [id,value] of Object.entries(dynamicText)){const e=find(id);if(e)e.textContent=value}
    find('sffV20Box')?.remove();
@@ -2487,7 +2638,7 @@ updateCategoryFilters();updateStats();renderCart();
    try{const r=await handleRecord();if(r&&r.dataset===db.portableMeta?.id)await activateRecord(r,false)}catch(e){}
  }
  function resetAfterLoad(){
-   closeScanner();closeModal();cart=[];renderCart();
+   closeScanner();closeModal();invoiceEditSession=null;cart=[];syncInvoiceEditUI();renderCart();
    const fields={shopName:db.settings.shop,sellerName:db.settings.seller||'',shopPhone:db.settings.phone||'',shopAddress:db.settings.address||'',shopWhatsApp:db.settings.whatsapp||'',paper:db.settings.paper||'80mm',exchangeRate:db.settings.exchangeRate||89500,printerIP:db.settings.printerIP||'',printerPort:db.settings.printerPort||9100,sffBridgeUrl:db.settings.printerBridgeUrl||''};
    for(const [key,value] of Object.entries(fields)){if($(key))$(key).value=value}
    for(const id of ['pSearch','saleSearch','cSearch','stockSearch','invoiceSearch','orderSearch','routeSearch','categorySearch','paymentSearch','barcodeInput'])if($(id))$(id).value='';
@@ -2523,7 +2674,7 @@ updateCategoryFilters();updateStats();renderCart();
    }catch(e){alert('تعذر فتح الملف: '+e.message)}
    finally{input.value=''}
  };
- window.addEventListener('beforeunload',e=>{if(linked&&(dirty||isWriting)||!localStorageAvailable&&lastExportWrite!==db.portableMeta?.writeId){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(invoiceEditSession||linked&&(dirty||isWriting)||!localStorageAvailable&&lastExportWrite!==db.portableMeta?.writeId){e.preventDefault();e.returnValue=''}});
  function init(){cleanRoot=resetClone(document.documentElement.cloneNode(true));refreshPortableStatus();loadHandle();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
