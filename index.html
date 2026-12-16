@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V30 Mobile</title>
+<title>SFF BAKERY | V31 Mobile</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -574,7 +574,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V30 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V31 MOBILE</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -1151,24 +1151,47 @@ function renderProducts(){
  document.getElementById('productFiltered').textContent=(q||filter)?arr.length+' نتيجة':'جميع المنتجات';
  productList.innerHTML=arr.length?`<div class="product-table-wrap"><table class="product-table"><thead><tr><th>اسم المنتج / الفئة</th><th>Barcode</th><th>السعر USD</th><th>السعر LBP</th><th>الوحدة</th><th>المخزون</th><th>الإجراءات</th></tr></thead><tbody>${arr.map(p=>`<tr><td><div class="product-identity">${photoMarkup(p)}<div><b>${esc(p.name)}</b><small class="item-category">${esc(categoryName(p.categoryId)||'بدون فئة')}</small><small class="muted barcode">Item Code: ${esc(p.code||'—')}</small></div></div></td><td class="barcode">${esc(p.barcode)}</td><td class="num">${money(p.price)}</td><td>${moneyLBP(usdToLBP(p.price))}</td><td>${esc(p.unit)}</td><td><span class="pill ${Number(p.stock||0)<=Number(p.minStock||0)?'stock-low':'stock-ok'}">${Number(p.stock||0)}</span></td><td><div class="table-actions"><button class="light" onclick="editProduct(${p.id})">تعديل</button><button class="danger" onclick="deleteProduct(${p.id})">حذف</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد منتجات مطابقة.</div>';
 }
+// Keep the last directly edited currency as the authoritative field.
+let productPriceCurrency='USD';
+function productPriceRate(){
+ const rate=Number(db.settings.exchangeRate);
+ return Number.isFinite(rate)&&rate>0?rate:89500;
+}
+function readProductPrice(currency){
+ const input=document.getElementById(currency==='LBP'?'mPriceLBP':'mPrice');
+ if(!input||input.validity?.badInput||!String(input.value).trim())return null;
+ const n=Number(input.value),rate=productPriceRate();
+ if(!Number.isFinite(n)||n<0||(currency==='LBP'&&!Number.isSafeInteger(n)))return null;
+ const usd=currency==='LBP'?n/rate:n,lbp=currency==='LBP'?n:Math.round(n*rate);
+ if(!Number.isFinite(usd)||!Number.isSafeInteger(lbp))return null;
+ return {usd,lbp};
+}
+function syncProductPrice(currency){
+ productPriceCurrency=currency==='LBP'?'LBP':'USD';
+ const p=readProductPrice(productPriceCurrency);
+ const other=document.getElementById(productPriceCurrency==='LBP'?'mPrice':'mPriceLBP');
+ if(other)other.value=p?String(productPriceCurrency==='LBP'?Number(p.usd.toFixed(10)):p.lbp):'';
+}
 function openProductForm(p=null){
  const x=p||{name:'',barcode:'',code:'',price:'',unit:'ربطة',categoryId:0};
- productPhotoVersion++;productPhotoDraft=validProductPhoto(x.photo)?x.photo:'';
+ productPriceCurrency='USD';productPhotoVersion++;productPhotoDraft=validProductPhoto(x.photo)?x.photo:'';
  modal.innerHTML=`<div class="card" style="position:fixed;inset:5% 8% auto;z-index:50;max-width:660px;margin:auto" role="dialog" aria-modal="true" aria-label="تعريف المنتج"><h3>${p?'تعديل':'إضافة'} منتج</h3>
  <div class="photo-editor"><div id="productPhotoPreview"></div><div class="photo-fields"><label class="photo-select">📷 اختيار صورة من الاستديو<input id="productPhotoFile" type="file" accept="image/*" onchange="chooseProductPhoto(this)"></label><button type="button" id="removePhotoBtn" class="light" onclick="clearProductPhoto()">إزالة الصورة</button><small id="photoStatus" class="muted" role="status">تُحفظ صورة مصغرة على الجهاز.</small></div></div>
  <label>اسم المنتج<input id="mName" maxlength="300" value="${esc(x.name)}"></label>
  <label>Item Code / كود الصنف<input id="mCode" maxlength="100" autocomplete="off" value="${esc(x.code||'')}" placeholder="مثال: B001"></label>
  <label for="mBarcode">Barcode</label><div class="row barcode-control"><input id="mBarcode" class="barcode" maxlength="100" inputmode="numeric" value="${esc(x.barcode)}" placeholder="امسح أو اكتب الباركود"><button type="button" class="primary" onclick="scanBarcode('product')">📷 Scan</button></div>
  <label for="mCategory">Category / الفئة</label><div class="row barcode-control"><select id="mCategory">${categoryOptions(x.categoryId)}</select><button type="button" class="light" onclick="addCategoryFromProduct()">＋ فئة</button></div>
- <div class="row"><label>السعر USD<input id="mPrice" type="number" min="0" step="0.01" value="${esc(x.price)}"></label><label>الوحدة<input id="mUnit" maxlength="80" value="${esc(x.unit)}"></label></div>
+ <div class="row"><label>سعر البيع USD $<input id="mPrice" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.price)}" oninput="syncProductPrice('USD')"></label><label>سعر البيع LBP ل.ل<input id="mPriceLBP" type="number" inputmode="numeric" min="0" step="1" value="${x.price===''?'':Math.round(Number(x.price)*productPriceRate())}" oninput="syncProductPrice('LBP')"></label></div>
+ <small class="muted" style="display:block;margin:0 0 9px">سعر الصرف: ${productPriceRate().toLocaleString('en-US')} ل.ل / $1 — اكتب بأي عملة، وتُحسب الثانية تلقائياً.</small>
+ <label>الوحدة<input id="mUnit" maxlength="80" value="${esc(x.unit)}"></label>
  <div class="actions"><button id="saveProductBtn" class="primary" onclick="saveProduct(${p?p.id:0})">حفظ</button><button class="light" onclick="closeModal()">إلغاء</button></div></div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
  modal.classList.remove('hidden');paintProductPhoto();
  document.getElementById('mBarcode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('mName').focus()}});
 }
 function saveProduct(id){
- const name=mName.value.trim(),barcode=mBarcode.value.trim(),code=document.getElementById('mCode').value.trim(),price=Number(mPrice.value),unit=mUnit.value.trim()||'ربطة';
+ const name=mName.value.trim(),barcode=mBarcode.value.trim(),code=document.getElementById('mCode').value.trim(),priceInfo=readProductPrice(productPriceCurrency),price=priceInfo?.usd,unit=mUnit.value.trim()||'ربطة';
  const cat=Number(document.getElementById('mCategory').value)||0;
- if(!name||!barcode||!mPrice.value.trim()||!Number.isFinite(price)||price<0)return alert('أكمل البيانات وأدخل سعراً صحيحاً.');
+ if(!name||!barcode||!priceInfo||!Number.isFinite(price)||price<0)return alert('أكمل البيانات وأدخل سعراً صحيحاً بالدولار أو بالليرة. سعر الليرة يجب أن يكون رقماً صحيحاً.');
  if(db.products.some(p=>String(p.barcode)===barcode&&p.id!==id))return alert('هذا الباركود مستخدم لمنتج آخر.');
  if(code.length>100||code&&db.products.some(p=>p.id!==id&&itemCodeKey(p.code)===itemCodeKey(code)))return alert('Item Code غير صالح أو مستخدم لمنتج آخر.');
  if(cat&&!db.categories.some(c=>Number(c.id)===cat))return alert('اختر فئة صحيحة.');
@@ -2303,7 +2326,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v30",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v31",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -2846,5 +2869,4 @@ window.bakeryInstallApp=async function(){
  alert('افتح قائمة Chrome ⋮ ثم Install app / Add to Home screen. إذا لم يظهر الخيار افتح نسخة PWA عبر HTTPS.');
 };
 </script>
-
 </body></html>
