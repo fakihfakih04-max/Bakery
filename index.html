@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V28 Mobile</title>
+<title>SFF BAKERY | V29 Mobile</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -308,6 +308,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
  #cartTable .cart-qty-input{min-height:38px}
  .cart-line-total{flex-direction:row;flex-wrap:wrap;gap:4px;white-space:normal}
 }
+
+.sale-price-list-info{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 11px;background:#eaf5f1;border:1px solid #bcded6;border-radius:10px;margin:0 0 12px;color:#176d64;font-size:12px}
+.sale-price-list-info button{font-size:12px;padding:7px 9px;min-height:33px;flex-shrink:0}
+.price-list-dialog{position:fixed;inset:4% 4% auto;z-index:50;max-width:920px;margin:auto;display:flex;flex-direction:column;max-height:90dvh!important}
+.price-list-dialog h3{margin:0 0 5px;overflow-wrap:anywhere}.price-list-dialog .price-list-search{margin:8px 0}
+.price-list-rows{overflow:auto;min-height:0;flex:1;max-height:57dvh;border:1px solid var(--line);border-radius:12px}
+.price-list-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(86px,.65fr) minmax(96px,.75fr) auto;gap:10px;align-items:center;padding:11px;border-bottom:1px solid var(--line)}
+.price-list-row:last-child{border-bottom:0}.price-list-row b,.price-list-row small{display:block;overflow-wrap:anywhere}.price-list-row label{margin:0;min-width:0;font-size:11px}.price-list-row input{text-align:left;direction:ltr;margin:3px 0 0;padding:10px 7px;min-width:0;width:100%}.price-list-row button{font-size:12px;min-height:36px;padding:7px 10px;align-self:end}
+.price-list-row.custom-price{background:#f1f9f5}.price-list-row.hidden{display:none}.price-list-base{color:var(--muted);font-size:12px}.customer-price-label{margin-top:7px;color:#176d64;font-size:12px}
+@media(max-width:600px){.price-list-dialog{inset:3% 3% auto;padding:13px}.price-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;padding:10px}.price-list-row>.price-list-identity{grid-column:1/-1}.price-list-row input{font-size:16px}.price-list-rows{max-height:60dvh}.price-list-dialog .actions{margin-top:10px}.customer-price-label{font-size:11px}.sale-price-list-info{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -347,12 +357,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 <section id="sale" class="hidden">
   <div class="card"><h3 id="saleModeTitle">🧾 فاتورة جديدة</h3>
     <div id="invoiceEditBanner" class="edit-invoice-banner hidden" role="status"><div><b id="invoiceEditNumber"></b><small id="invoiceEditOriginalTotal"></small></div><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء التعديل</button></div>
-    <label>الزبون<select id="saleCustomer"></select></label>
+    <label>الزبون<select id="saleCustomer" onchange="changeSaleCustomer()"></select></label>
+    <div id="salePriceListInfo" class="sale-price-list-info"><span id="salePriceListLabel">الأسعار الأساسية</span><button type="button" class="light" onclick="applySaleCustomerPrices(true)">تطبيق الأسعار</button></div>
     <label for="barcodeInput">Barcode</label>
     <div class="barcode-sale-row"><input id="barcodeInput" class="barcode" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="امسح أو اكتب الباركود"><button type="button" class="light" onclick="addBarcode()">إضافة</button><button type="button" class="primary" onclick="scanBarcode('sale')">📷 Scan</button></div>
     <div class="sale-status hidden" id="saleStatus" role="status" aria-live="polite"></div>
     <label>بحث باسم المنتج
-      <input id="saleSearch" placeholder="اكتب اسم الخبز..." oninput="renderSaleProducts()">
+      <input id="saleSearch" placeholder="الاسم أو Item Code أو Barcode" oninput="renderSaleProducts()">
     </label>
     <label>Category / الفئة<select id="saleCategoryFilter" onchange="renderSaleProducts()"><option value="">كل الفئات</option></select></label>
     <div id="saleProducts" class="sale-scroll" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px"></div>
@@ -382,7 +393,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
         <button class="light" onclick="downloadProductTemplate()">↓ Template</button>
       </div>
     </div>
-    <div class="product-search"><input id="pSearch" placeholder="بحث بالاسم أو الباركود" oninput="renderProducts()" aria-label="بحث المنتجات"><select id="productCategoryFilter" onchange="renderProducts()" aria-label="فئة المنتج"><option value="">كل الفئات</option></select><span class="muted" id="productFiltered"></span></div>
+    <div class="product-search"><input id="pSearch" placeholder="بحث بالاسم أو Barcode أو Item Code" oninput="renderProducts()" aria-label="بحث المنتجات"><select id="productCategoryFilter" onchange="renderProducts()" aria-label="فئة المنتج"><option value="">كل الفئات</option></select><span class="muted" id="productFiltered"></span></div>
     <div id="productList"></div>
   </div>
 </section>
@@ -492,7 +503,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
       <div class="stat"><span class="muted">منخفض المخزون</span><b id="invLow">0</b></div>
     </div>
     <div class="row">
-      <input id="stockSearch" placeholder="بحث بالاسم أو Barcode" oninput="renderInventory()">
+      <input id="stockSearch" placeholder="الاسم أو Barcode أو Item Code" oninput="renderInventory()">
       <button class="primary" onclick="openStockForm()">＋ إدخال مخزون</button>
     </div>
   </div>
@@ -552,7 +563,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V28 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V29 MOBILE</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -601,8 +612,11 @@ function normalizeBakeryData(data,migrateLegacy=false){
  }
  if(!data.settings.shop||data.settings.shop==='SIF Bread Sales')data.settings.shop='SFF BAKERY';
  if(data.settings.printerBridgeUrl===undefined){data.settings.printerBridgeUrl='';if(migrateLegacy){try{data.settings.printerBridgeUrl=localStorage.getItem('sff_printer_bridge_url')||''}catch(e){}}}
- data.products.forEach(p=>{if(typeof p.stock!=='number')p.stock=0;if(typeof p.minStock!=='number')p.minStock=5;if(typeof p.price!=='number')p.price=Number(p.price)||0;});
- data.customers.forEach(c=>{if(typeof c.balance!=='number')c.balance=0;});
+ data.products.forEach(p=>{if(typeof p.stock!=='number')p.stock=0;if(typeof p.minStock!=='number')p.minStock=5;if(typeof p.price!=='number')p.price=Number(p.price)||0;p.code=String(p.code??'').trim();});
+ data.customers.forEach(c=>{if(typeof c.balance!=='number')c.balance=0;
+   const raw=c.priceList&&typeof c.priceList==='object'&&!Array.isArray(c.priceList)?c.priceList:{};
+   c.priceList=Object.fromEntries(Object.entries(raw).filter(([k,v])=>/^\d+$/.test(k)&&v!==null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0).map(([k,v])=>[k,Number(v)]));
+ });
  if(!data.portableMeta||typeof data.portableMeta.id!=='string'){
    data.portableMeta={id:bakeryId(),revision:0,modifiedAt:new Date().toISOString(),writeId:bakeryId()};
  }
@@ -618,6 +632,7 @@ if(!bootstrapWarning){
 // A conflict never silently replaces the device database.
 let cart=[];
 let invoiceEditSession=null;
+let customerPriceEditor=null;
 function commitBakeryData(next){
  const current=next.portableMeta||db.portableMeta||{id:bakeryId(),revision:0};
  const candidate={...next,portableMeta:{id:current.id||bakeryId(),revision:(Number(current.revision)||0)+1,modifiedAt:new Date().toISOString(),writeId:bakeryId()}};
@@ -748,7 +763,7 @@ function renderRoute(){
 function callCustomer(phone){ location.href='tel:'+phone.replace(/[^0-9+]/g,''); }
 function newCustomerOrder(customerId){
   if(!startNewSale())return;
-  setTimeout(()=>{ if(saleCustomer) saleCustomer.value=customerId; if(typeof renderSaleProducts==='function')renderSaleProducts(); },0);
+  setTimeout(()=>{if(saleCustomer){const changed=String(saleCustomer.value)!==String(customerId);saleCustomer.value=String(customerId);if(changed)changeSaleCustomer();else renderSaleProducts()}},0);
 }
 function toggleNav(force){
  const open=typeof force==='boolean'?force:!document.body.classList.contains('nav-open');
@@ -798,12 +813,41 @@ function fillCustomers(){
  if(db.customers.some(c=>String(c.id)===selected))select.value=selected;
  else if(invoiceEditSession)select.value='';
 }
+function itemCodeKey(value){return String(value??'').normalize('NFKC').trim().toLocaleLowerCase()}
+function customerPrice(customer,product){
+ const key=String(product.id), list=customer?.priceList;
+ if(list&&Object.prototype.hasOwnProperty.call(list,key)){
+  const value=list[key];if(value!==null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0)return Number(value);
+ }
+ return Number(product.price);
+}
+function selectedSaleCustomer(){return db.customers.find(c=>String(c.id)===String(document.getElementById('saleCustomer').value))}
+function hasCustomerPrice(customer,product){
+ const list=customer?.priceList,key=String(product.id);
+ return !!list&&Object.prototype.hasOwnProperty.call(list,key)&&list[key]!==null&&list[key]!==''&&Number.isFinite(Number(list[key]))&&Number(list[key])>=0;
+}
+function renderSalePriceListInfo(){
+ const c=selectedSaleCustomer(), n=c?db.products.filter(p=>hasCustomerPrice(c,p)).length:0;
+ const label=document.getElementById('salePriceListLabel');
+ if(label)label.textContent=n?'Price List '+c.name+' — '+n+' سعر خاص': 'الأسعار الأساسية'+(c?' — '+c.name:'');
+}
+function applySaleCustomerPrices(ask=false){
+ const c=selectedSaleCustomer();if(!c)return false;
+ if(ask&&cart.length&&!confirm('تطبيق أسعار '+c.name+' على كل أصناف الفاتورة؟ سيتم استبدال أسعارها المعدلة يدوياً.'))return false;
+ for(const line of cart){const p=db.products.find(p=>String(p.id)===String(line.productId));if(p){line.price=customerPrice(c,p);line.code=p.code||line.code||''}}
+ if(invoiceEditSession)invoiceEditSession.repriced=true;
+ renderSaleProducts();renderCart();renderScannerCart();
+ if(cart.length)saleFeedback('✓ تم تطبيق أسعار '+c.name+' على الكارت.');
+ return true;
+}
+function changeSaleCustomer(){return applySaleCustomerPrices(false)}
 function renderSaleProducts(){
   const q=normalizeBarcode(document.getElementById('saleSearch')?.value||'').toLowerCase(),filter=document.getElementById('saleCategoryFilter')?.value||'';
-  const arr=db.products.filter(p=>matchesCategory(p,filter)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)));
+  const c=selectedSaleCustomer();renderSalePriceListInfo();
+  const arr=db.products.filter(p=>matchesCategory(p,filter)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)));
   const box=document.getElementById('saleProducts');
   if(!box)return;
-  box.innerHTML=arr.map(p=>`<button type="button" class="light sale-product-tile" onclick="addProductById(${p.id})">${photoMarkup(p,'sale-photo')}<span class="sale-product-info"><b>${esc(p.name)}</b><span class="muted">${money(p.price)} / ${esc(p.unit)}</span><span class="muted barcode">${esc(p.barcode)}</span></span></button>`).join('') || '<div class="muted" style="grid-column:1/-1">لا يوجد منتج مطابق.</div>';
+  box.innerHTML=arr.map(p=>`<button type="button" class="light sale-product-tile" onclick="addProductById(${p.id})">${photoMarkup(p,'sale-photo')}<span class="sale-product-info"><b>${esc(p.name)}</b><span class="muted">${money(customerPrice(c,p))} / ${esc(p.unit)}${hasCustomerPrice(c,p)?' · سعر خاص':''}</span><span class="muted barcode">${esc(p.barcode)}</span>${p.code?'<span class="muted">Code: '+esc(p.code)+'</span>':''}</span></button>`).join('') || '<div class="muted" style="grid-column:1/-1">لا يوجد منتج مطابق.</div>';
 }
 function saleFeedback(message,error=false){
  const box=document.getElementById('saleStatus');
@@ -818,8 +862,8 @@ function addProductById(id){
  const item=cart.find(x=>String(x.productId)===String(p.id));
  if(item)item.qty=Number(item.qty)+1;
  else{
-  const old=invoiceEditSession?.original.items.find(x=>String(x.productId)===String(p.id));
-  cart.push(old?{...old,qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,price:p.price,qty:1});
+  const old=invoiceEditSession&&!invoiceEditSession.repriced&&String(invoiceEditSession.original.customerId)===String(selectedSaleCustomer()?.id)?invoiceEditSession.original.items.find(x=>String(x.productId)===String(p.id)):null;
+  cart.push(old?{...old,qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,code:p.code||'',price:customerPrice(selectedSaleCustomer(),p),qty:1});
  }
  renderCart();
  const qty=cart.find(x=>String(x.productId)===String(p.id)).qty;
@@ -909,7 +953,7 @@ function syncCartLine(index){
 function renderCart(){
  cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
  document.getElementById('cartPriceHint')?.classList.toggle('hidden',!cart.length);
- cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}</td>
+ cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}${x.code?'<div class="muted barcode">Code: '+esc(x.code)+'</div>':''}</td>
  <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="number" inputmode="decimal" min="0.000001" step="any" value="${esc(x.qty)}" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
  <td><div class="cart-price-editor"><label class="cart-price-field"><span>USD $</span><input id="cartPriceUSD${i}" aria-label="سعر الوحدة بالدولار ${esc(x.name)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(cartUnitUSD(x.price))}" onchange="setCartPrice(${i},'USD',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label>
  <label class="cart-price-field"><span>LBP ل.ل</span><input id="cartPriceLBP${i}" aria-label="سعر الوحدة بالليرة ${esc(x.name)}" type="number" inputmode="numeric" min="0" step="1" value="${esc(cartUnitLBP(x.price))}" onchange="setCartPrice(${i},'LBP',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label></div></td>
@@ -1072,17 +1116,18 @@ async function chooseProductPhoto(input){
 }
 function renderProducts(){
  const q=(pSearch.value||'').trim().toLowerCase(),filter=document.getElementById('productCategoryFilter')?.value||'';
- const arr=db.products.filter(p=>matchesCategory(p,filter)&&(p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)));
+ const arr=db.products.filter(p=>matchesCategory(p,filter)&&(p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)));
  document.getElementById('productTotal').textContent=db.products.length+' منتج';
  document.getElementById('productFiltered').textContent=(q||filter)?arr.length+' نتيجة':'جميع المنتجات';
- productList.innerHTML=arr.length?`<div class="product-table-wrap"><table class="product-table"><thead><tr><th>اسم المنتج / الفئة</th><th>Barcode</th><th>السعر USD</th><th>السعر LBP</th><th>الوحدة</th><th>المخزون</th><th>الإجراءات</th></tr></thead><tbody>${arr.map(p=>`<tr><td><div class="product-identity">${photoMarkup(p)}<div><b>${esc(p.name)}</b><small class="item-category">${esc(categoryName(p.categoryId)||'بدون فئة')}</small></div></div></td><td class="barcode">${esc(p.barcode)}</td><td class="num">${money(p.price)}</td><td>${moneyLBP(usdToLBP(p.price))}</td><td>${esc(p.unit)}</td><td><span class="pill ${Number(p.stock||0)<=Number(p.minStock||0)?'stock-low':'stock-ok'}">${Number(p.stock||0)}</span></td><td><div class="table-actions"><button class="light" onclick="editProduct(${p.id})">تعديل</button><button class="danger" onclick="deleteProduct(${p.id})">حذف</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد منتجات مطابقة.</div>';
+ productList.innerHTML=arr.length?`<div class="product-table-wrap"><table class="product-table"><thead><tr><th>اسم المنتج / الفئة</th><th>Barcode</th><th>السعر USD</th><th>السعر LBP</th><th>الوحدة</th><th>المخزون</th><th>الإجراءات</th></tr></thead><tbody>${arr.map(p=>`<tr><td><div class="product-identity">${photoMarkup(p)}<div><b>${esc(p.name)}</b><small class="item-category">${esc(categoryName(p.categoryId)||'بدون فئة')}</small><small class="muted barcode">Item Code: ${esc(p.code||'—')}</small></div></div></td><td class="barcode">${esc(p.barcode)}</td><td class="num">${money(p.price)}</td><td>${moneyLBP(usdToLBP(p.price))}</td><td>${esc(p.unit)}</td><td><span class="pill ${Number(p.stock||0)<=Number(p.minStock||0)?'stock-low':'stock-ok'}">${Number(p.stock||0)}</span></td><td><div class="table-actions"><button class="light" onclick="editProduct(${p.id})">تعديل</button><button class="danger" onclick="deleteProduct(${p.id})">حذف</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد منتجات مطابقة.</div>';
 }
 function openProductForm(p=null){
- const x=p||{name:'',barcode:'',price:'',unit:'ربطة',categoryId:0};
+ const x=p||{name:'',barcode:'',code:'',price:'',unit:'ربطة',categoryId:0};
  productPhotoVersion++;productPhotoDraft=validProductPhoto(x.photo)?x.photo:'';
  modal.innerHTML=`<div class="card" style="position:fixed;inset:5% 8% auto;z-index:50;max-width:660px;margin:auto" role="dialog" aria-modal="true" aria-label="تعريف المنتج"><h3>${p?'تعديل':'إضافة'} منتج</h3>
  <div class="photo-editor"><div id="productPhotoPreview"></div><div class="photo-fields"><label class="photo-select">📷 اختيار صورة من الاستديو<input id="productPhotoFile" type="file" accept="image/*" onchange="chooseProductPhoto(this)"></label><button type="button" id="removePhotoBtn" class="light" onclick="clearProductPhoto()">إزالة الصورة</button><small id="photoStatus" class="muted" role="status">تُحفظ صورة مصغرة على الجهاز.</small></div></div>
  <label>اسم المنتج<input id="mName" maxlength="300" value="${esc(x.name)}"></label>
+ <label>Item Code / كود الصنف<input id="mCode" maxlength="100" autocomplete="off" value="${esc(x.code||'')}" placeholder="مثال: B001"></label>
  <label for="mBarcode">Barcode</label><div class="row barcode-control"><input id="mBarcode" class="barcode" maxlength="100" inputmode="numeric" value="${esc(x.barcode)}" placeholder="امسح أو اكتب الباركود"><button type="button" class="primary" onclick="scanBarcode('product')">📷 Scan</button></div>
  <label for="mCategory">Category / الفئة</label><div class="row barcode-control"><select id="mCategory">${categoryOptions(x.categoryId)}</select><button type="button" class="light" onclick="addCategoryFromProduct()">＋ فئة</button></div>
  <div class="row"><label>السعر USD<input id="mPrice" type="number" min="0" step="0.01" value="${esc(x.price)}"></label><label>الوحدة<input id="mUnit" maxlength="80" value="${esc(x.unit)}"></label></div>
@@ -1091,13 +1136,14 @@ function openProductForm(p=null){
  document.getElementById('mBarcode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('mName').focus()}});
 }
 function saveProduct(id){
- const name=mName.value.trim(),barcode=mBarcode.value.trim(),price=Number(mPrice.value),unit=mUnit.value.trim()||'ربطة';
+ const name=mName.value.trim(),barcode=mBarcode.value.trim(),code=document.getElementById('mCode').value.trim(),price=Number(mPrice.value),unit=mUnit.value.trim()||'ربطة';
  const cat=Number(document.getElementById('mCategory').value)||0;
  if(!name||!barcode||!mPrice.value.trim()||!Number.isFinite(price)||price<0)return alert('أكمل البيانات وأدخل سعراً صحيحاً.');
  if(db.products.some(p=>String(p.barcode)===barcode&&p.id!==id))return alert('هذا الباركود مستخدم لمنتج آخر.');
+ if(code.length>100||code&&db.products.some(p=>p.id!==id&&itemCodeKey(p.code)===itemCodeKey(code)))return alert('Item Code غير صالح أو مستخدم لمنتج آخر.');
  if(cat&&!db.categories.some(c=>Number(c.id)===cat))return alert('اختر فئة صحيحة.');
  let productId=id||Date.now();if(!id)while(db.products.some(p=>p.id===productId))productId++;
- const changes={name,barcode,price,unit,categoryId:cat,photo:validProductPhoto(productPhotoDraft)?productPhotoDraft:''};
+ const changes={name,barcode,code,price,unit,categoryId:cat,photo:validProductPhoto(productPhotoDraft)?productPhotoDraft:''};
  if(id&&!db.products.some(p=>p.id===id))return alert('المنتج غير موجود.');
  const products=id?db.products.map(p=>p.id===id?{...p,...changes}:p):[...db.products,{id:productId,...changes,stock:0,minStock:5}];
  if(!saveNextDatabase({...db,products}))return;
@@ -1106,8 +1152,8 @@ function saveProduct(id){
 function editProduct(id){openProductForm(db.products.find(p=>p.id===id))}
 function deleteProduct(id){if(confirm('حذف المنتج؟')){db.products=db.products.filter(p=>p.id!==id);persist();renderProducts()}}
 function renderCustomers(){
- let q=(cSearch.value||'').toLowerCase();let arr=db.customers.filter(c=>c.name.toLowerCase().includes(q)||c.phone.includes(q));
- customerList.innerHTML=arr.map(c=>`<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div></div><span class="pill">الرصيد ${money(c.balance)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editCustomer(${c.id})">تعديل</button><button class="primary" onclick="customerStatement(${c.id})">كشف الحساب</button></div></div>`).join('');
+ let q=(cSearch.value||'').toLowerCase();let arr=db.customers.filter(c=>c.name.toLowerCase().includes(q)||String(c.phone||'').includes(q));
+ customerList.innerHTML=arr.map(c=>`<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div><div class="customer-price-label">Price List: ${db.products.filter(p=>hasCustomerPrice(c,p)).length} سعر خاص</div></div><span class="pill">الرصيد ${money(c.balance)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editCustomer(${c.id})">تعديل</button><button class="dark" onclick="openCustomerPriceList(${c.id})">Price List</button><button class="primary" onclick="customerStatement(${c.id})">كشف الحساب</button></div></div>`).join('');
 }
 function openCustomerForm(c=null){
  let x=c||{name:'',phone:'',balance:0};
@@ -1119,15 +1165,70 @@ function openCustomerForm(c=null){
 }
 function saveCustomer(id){
  let name=mCName.value.trim(),phone=mCPhone.value.trim(),address=mCAddress.value.trim();if(!name)return alert('أدخل اسم الزبون.');
- if(id){Object.assign(db.customers.find(c=>c.id===id),{name,phone,address})}else db.customers.push({id:Date.now(),name,phone,address,balance:0});
+ if(id){Object.assign(db.customers.find(c=>c.id===id),{name,phone,address})}else db.customers.push({id:Date.now(),name,phone,address,balance:0,priceList:{}});
  persist();closeModal();renderCustomers();
 }
 function editCustomer(id){openCustomerForm(db.customers.find(c=>c.id===id))}
 
+function openCustomerPriceList(id){
+ const c=db.customers.find(x=>x.id===id);if(!c)return alert('الزبون غير موجود.');
+ const rate=Number(db.settings.exchangeRate)||89500;
+ customerPriceEditor={id,rate,prices:new Map()};
+ const editor=customerPriceEditor;
+ modal.innerHTML=`<div class="card price-list-dialog" role="dialog" aria-modal="true" aria-label="Price List">
+ <h3>Price List — ${esc(c.name)}</h3><small class="muted">السعر الخاص لهذا الزبون فقط. اترك السعر فارغاً لاستخدام السعر الأساسي. سعر 0 مسموح.</small>
+ <input id="priceListSearch" class="price-list-search" placeholder="بحث بالاسم أو Item Code أو Barcode" oninput="filterPriceList()" aria-label="بحث في قائمة الأسعار">
+ <div id="priceListRows" class="price-list-rows">${db.products.map(p=>{
+  const custom=hasCustomerPrice(c,p),usd=custom?customerPrice(c,p):null;
+  if(custom)editor.prices.set(p.id,{currency:'USD',raw:String(usd)});
+  return `<div id="plRow${p.id}" class="price-list-row${custom?' custom-price':''}" data-product="${p.id}">
+   <div class="price-list-identity"><b>${esc(p.name)}</b><small class="muted">${p.code?'Code: '+esc(p.code)+' · ':''}${esc(p.barcode)}</small><small class="price-list-base">السعر الأساسي: ${money(p.price)} · ${moneyLBP(p.price*rate)}</small></div>
+   <label>USD $<input id="plUSD${p.id}" type="number" inputmode="decimal" min="0" step="any" value="${custom?esc(cartUnitUSD(usd)):''}" placeholder="${esc(cartUnitUSD(p.price))}" oninput="updatePriceListLine(${p.id},'USD',this)"></label>
+   <label>LBP ل.ل<input id="plLBP${p.id}" type="number" inputmode="numeric" min="0" step="1" value="${custom?Math.round(usd*rate):''}" placeholder="${Math.round(p.price*rate)}" oninput="updatePriceListLine(${p.id},'LBP',this)"></label>
+   <button type="button" class="light" onclick="resetPriceListLine(${p.id})" aria-label="السعر الأساسي ${esc(p.name)}">أساسي</button>
+  </div>`;
+ }).join('')||'<p class="muted">لا توجد منتجات.</p>'}</div>
+ <div class="actions"><button type="button" class="primary" onclick="saveCustomerPriceList()">حفظ Price List</button><button type="button" class="light" onclick="closeModal()">إلغاء</button></div>
+ </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ modal.classList.remove('hidden');
+}
+function filterPriceList(){
+ const q=itemCodeKey(document.getElementById('priceListSearch').value);
+ for(const p of db.products)document.getElementById('plRow'+p.id)?.classList.toggle('hidden',!!q&&!itemCodeKey(p.name+' '+p.barcode+' '+(p.code||'')).includes(q));
+}
+function updatePriceListLine(id,currency,input){
+ const e=customerPriceEditor;if(!e)return;const raw=input.value.trim(),bad=!!input.validity?.badInput,rate=e.rate;
+ e.prices.set(id,{raw,currency,bad});
+ const value=Number(raw),other=document.getElementById((currency==='USD'?'plLBP':'plUSD')+id);
+ const valid=!!raw&&!bad&&Number.isFinite(value)&&value>=0&&(currency!=='LBP'||Number.isInteger(value))&&Number.isFinite(currency==='USD'?value*rate:value/rate);
+ other.value=valid?(currency==='USD'?String(Math.round(value*rate)):cartUnitUSD(value/rate)):'';
+ document.getElementById('plRow'+id)?.classList.toggle('custom-price',valid);
+}
+function resetPriceListLine(id){
+ if(!customerPriceEditor)return;customerPriceEditor.prices.delete(id);
+ for(const key of ['plUSD','plLBP'])document.getElementById(key+id).value='';
+ document.getElementById('plRow'+id)?.classList.remove('custom-price');
+}
+function saveCustomerPriceList(){
+ const e=customerPriceEditor;if(!e)return false;const c=db.customers.find(c=>c.id===e.id);if(!c)return false;
+ const priceList={};
+ for(const p of db.products){
+  const entry=e.prices.get(p.id);if(!entry)continue;
+  const {raw,currency,bad}=entry;
+  if(bad){alert('سعر غير صالح: '+p.name);return false}
+  if(!raw)continue;
+  const n=Number(raw),usd=currency==='LBP'?n/e.rate:n;
+  if(!Number.isFinite(n)||n<0||currency==='LBP'&&!Number.isInteger(n)||!Number.isFinite(usd)||!Number.isFinite(usd*e.rate)){alert('سعر غير صالح: '+p.name);return false}
+  priceList[String(p.id)]=usd;
+ }
+ if(!saveNextDatabase({...db,customers:db.customers.map(c=>c.id===e.id?{...c,priceList}:c)}))return false;
+ closeModal();renderCustomers();renderSaleProducts();alert('تم حفظ Price List للزبون '+c.name+' ✅');return true;
+}
+
 function renderInventory(){
  const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
  const filter=document.getElementById('stockCategoryFilter')?.value||'';
- const arr=db.products.filter(p=>matchesCategory(p,filter)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)));
+ const arr=db.products.filter(p=>matchesCategory(p,filter)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)));
  const low=db.products.filter(p=>Number(p.stock||0)<=Number(p.minStock||0));
  invProducts.textContent=db.products.length;
  invQty.textContent=db.products.reduce((s,p)=>s+Number(p.stock||0),0);
@@ -1137,7 +1238,7 @@ function renderInventory(){
    const qty=Number(p.stock||0), min=Number(p.minStock||0), isLow=qty<=min;
    return `<div class="card">
     <div class="row">
-      <div class="product-identity">${photoMarkup(p)}<div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div><small class="item-category">${esc(categoryName(p.categoryId)||'بدون فئة')}</small>
+      <div class="product-identity">${photoMarkup(p)}<div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div>${p.code?'<div class="muted barcode">Code: '+esc(p.code)+'</div>':''}<small class="item-category">${esc(categoryName(p.categoryId)||'بدون فئة')}</small>
       <div class="muted">الحد الأدنى: ${min} ${esc(p.unit||'')}</div></div></div>
       <span class="pill">${isLow?'🔴 منخفض':'🟢 متوفر'}<br><b>${qty}</b> ${esc(p.unit||'')}</span>
     </div>
@@ -1388,7 +1489,7 @@ function editInvoice(id){
   const option=document.createElement('option');option.value='';option.textContent='اختر الزبون من جديد';option.disabled=true;el('saleCustomer').prepend(option);el('saleCustomer').value='';
  }
  el('editInvoicePayment').value=x.payment==='credit'?'credit':'cash';
- syncInvoiceEditUI();renderCart();
+ syncInvoiceEditUI();renderCart();renderSaleProducts();
 }
 function saveEditedInvoice(id,payment,newCart,customerValue){
  const original=db.invoices.find(i=>i.id===id);
@@ -1855,7 +1956,7 @@ function testPrinter(){
   alert('تم حفظ إعداد الطابعة: '+ip+':'+port+'\n\nملاحظة: المتصفح العادي لا يسمح عادةً بفتح اتصال TCP/9100 مباشرة. للطباعة المباشرة سنستخدم Android Printer Bridge/ESC-POS في نسخة APK.');
 }
 
-function closeModal(){productPhotoVersion++;receiptPdfState=null;modal.classList.add('hidden');modal.innerHTML=''}
+function closeModal(){customerPriceEditor=null;productPhotoVersion++;receiptPdfState=null;modal.classList.add('hidden');modal.innerHTML=''}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 // Camera / image barcode scanning, with a local EAN/UPC and Code 128 decoder.
 let cameraStream=null, scanTimer=null, scanGeneration=0, scanTarget='sale', nativeDetector=null;
@@ -2163,7 +2264,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v28",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v29",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -2236,7 +2337,7 @@ updateCategoryFilters();updateStats();renderCart();
 /* Offline Excel/CSV product management. Uses the existing SIF database key. */
 (function(){
   'use strict';
-  const HEADERS=['Barcode','Name','Price USD','Unit','Stock','Min Stock','Category'];
+  const HEADERS=['Barcode','Name','Price USD','Unit','Stock','Min Stock','Category','Item Code'];
   const encoder=new TextEncoder(), decoder=new TextDecoder();
   const MAX_FILE=12*1024*1024, MAX_XML=32*1024*1024, MAX_ROWS=20000;
   let importSession=0, preview=null;
@@ -2269,7 +2370,7 @@ updateCategoryFilters();updateStats();renderCart();
   }
   function workbook(rows){
     const sheetRows=[HEADERS,...rows].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{
-      const ref=String.fromCharCode(65+j)+(i+1), style=i===0?2:j===0?1:0;
+      const ref=String.fromCharCode(65+j)+(i+1), style=i===0?2:(j===0||j===7)?1:0;
       if(i>0&&typeof value==='number'&&Number.isFinite(value))return '<c r="'+ref+'" s="'+style+'"><v>'+value+'</v></c>';
       return '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
     }).join('')+'</row>').join('');
@@ -2279,11 +2380,11 @@ updateCategoryFilters();updateStats();renderCart();
       'xl/workbook.xml':XML+'<workbook xmlns="'+SS+'" xmlns:r="'+REL+'"><sheets><sheet name="Products" sheetId="1" r:id="rId1"/></sheets></workbook>',
       'xl/_rels/workbook.xml.rels':XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+REL+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+REL+'/styles" Target="styles.xml"/></Relationships>',
       'xl/styles.xml':XML+'<styleSheet xmlns="'+SS+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14283B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-      'xl/worksheets/sheet1.xml':XML+'<worksheet xmlns="'+SS+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="24" style="1" customWidth="1"/><col min="2" max="2" width="33" customWidth="1"/><col min="3" max="6" width="16" customWidth="1"/><col min="7" max="7" width="26" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:G'+(rows.length+1)+'"/></worksheet>'
+      'xl/worksheets/sheet1.xml':XML+'<worksheet xmlns="'+SS+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="24" style="1" customWidth="1"/><col min="2" max="2" width="33" customWidth="1"/><col min="3" max="6" width="16" customWidth="1"/><col min="7" max="7" width="26" customWidth="1"/><col min="8" max="8" width="21" style="1" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A1:H'+(rows.length+1)+'"/></worksheet>'
     });
   }
   window.exportProducts=function(){
-    const data=db.products.map(p=>[String(p.barcode??''),p.name,Number(p.price),p.unit||'',Number(p.stock||0),Number(p.minStock??5),categoryName(p.categoryId)]);
+    const data=db.products.map(p=>[String(p.barcode??''),p.name,Number(p.price),p.unit||'',Number(p.stock||0),Number(p.minStock??5),categoryName(p.categoryId),String(p.code??'')]);
     download(workbook(data),'SFF_BAKERY_Products_'+today()+'.xlsx');
   };
   window.downloadProductTemplate=function(){download(workbook([]),'SFF_BAKERY_Products_Template.xlsx');};
@@ -2379,7 +2480,8 @@ updateCategoryFilters();updateStats();renderCart();
   }
   const normalize=s=>String(s??'').trim().toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ');
   const aliases={
-    barcode:['barcode','bar code','باركود','الباركود','code','كود'],
+    barcode:['barcode','bar code','باركود','الباركود'],
+    code:['item code','itemcode','product code','sku','كود الصنف','كود المنتج'],
     name:['name','product','product name','item name','description','اسم المنتج','اسم','المنتج','الصنف'],
     price:['price usd','price','sales price','selling price','usd price','price ($)','price (usd)','السعر','السعر usd','السعر بالدولار','سعر البيع'],
     unit:['unit','الوحدة','وحدة'],
@@ -2397,6 +2499,8 @@ updateCategoryFilters();updateStats();renderCart();
     if(!clean.length)throw new Error('الملف فارغ.');
     const headers=clean.shift().values.map(normalize), cols={};
     for(const [key,alts] of Object.entries(aliases)){const found=headers.map((h,i)=>alts.includes(h)?i:-1).filter(i=>i!==-1);if(found.length>1)throw new Error('عنوان عمود مكرر: '+key);cols[key]=found[0]??-1;}
+    const generic=headers.findIndex(h=>h==='code'||h==='كود');
+    if(generic>=0){if(cols.barcode<0)cols.barcode=generic;else if(cols.code<0)cols.code=generic;}
     if(['barcode','name','price'].some(k=>cols[k]<0))throw new Error('الأعمدة المطلوبة: Barcode, Name, Price USD. استخدم Template.');
     if(!clean.length)throw new Error('لا توجد منتجات في الملف.');
     const existing=new Map(), duplicateExisting=new Set(), seen=new Set(), items=[], errors=[];
@@ -2404,9 +2508,10 @@ updateCategoryFilters();updateStats();renderCart();
     for(const r of clean){
       const get=k=>String(r.values[cols[k]]??'').trim();
       const barcode=get('barcode'),name=get('name'),price=numberValue(get('price')),unit=get('unit'), stockText=get('stock'),minText=get('minStock'),stock=stockText?numberValue(stockText):null,minStock=minText?numberValue(minText):null;
-      const category=get('category');
+      const category=get('category'),code=cols.code>=0?get('code'):null;
       const err=[];
       if(category.length>100)err.push('اسم الفئة طويل جداً');
+      if(code!==null&&code.length>100)err.push('Item Code طويل جداً');
       if(!barcode)err.push('الباركود مطلوب');
       else if(barcode.length>100)err.push('الباركود طويل جداً');
       else if(/^\d+(?:\.\d+)?e[+-]?\d+$/i.test(barcode))err.push('الباركود بصيغة علمية؛ احفظه كنص');
@@ -2419,8 +2524,14 @@ updateCategoryFilters();updateStats();renderCart();
       if(duplicateExisting.has(barcode))err.push('باركود مكرر في قاعدة البيانات');
       if(barcode)seen.add(barcode);
       if(err.length){errors.push('السطر '+r.line+': '+err.join('، '));continue;}
-      items.push({barcode,name,price,unit,stock,minStock,category,existing:existing.has(barcode)});
+      items.push({barcode,name,price,unit,stock,minStock,category,code,existing:existing.has(barcode)});
     }
+    // Validate Item Code uniqueness against the final state (legacy files omit the column).
+    const updates=new Map(items.map(p=>[p.barcode,p]));
+    const owners=new Map();
+    const checkCode=(barcode,code)=>{const k=itemCodeKey(code);if(!k)return;const prev=owners.get(k);if(prev&&prev!==barcode)errors.push('Item Code مكرر: '+code+' ('+prev+' / '+barcode+')');else owners.set(k,barcode);};
+    for(const p of db.products){const next=updates.get(String(p.barcode).trim());checkCode(p.barcode,next?.code!=null?next.code:p.code);}
+    for(const p of items)if(!p.existing)checkCode(p.barcode,p.code);
     return {items,errors,total:clean.length,created:items.filter(p=>!p.existing).length,updated:items.filter(p=>p.existing).length};
   }
   window.openImportProducts=function(){
@@ -2428,7 +2539,7 @@ updateCategoryFilters();updateStats();renderCart();
     modal.innerHTML=`<div class="card" style="position:fixed;inset:5% 5% auto;z-index:50;max-width:850px;margin:auto" role="dialog" aria-modal="true" aria-label="Import Products">
       <h3>استيراد المنتجات من Excel</h3>
       <p class="muted">اختر ملف XLSX أو CSV. يدعم العربية والإنجليزية.</p>
-      <div class="import-note">الباركود هو مفتاح تطابق المنتجات. الموجود يتم تحديث اسمه وسعره ووحدته دون تغيير المخزون الحالي أو الصورة؛ يمكن اختيار Category في الملف (وتُنشأ الفئات الجديدة تلقائياً). والمنتج الجديد يمكن إدخال رصيده الافتتاحي. اكتب الباركود كنص للحفاظ على الأصفار في بدايته.</div>
+      <div class="import-note">الباركود هو مفتاح تطابق المنتجات. الموجود يتم تحديث اسمه وسعره ووحدته دون تغيير المخزون الحالي أو الصورة؛ يمكن اختيار Category في الملف (وتُنشأ الفئات الجديدة تلقائياً). والمنتج الجديد يمكن إدخال رصيده الافتتاحي. اكتب Barcode وItem Code كنص للحفاظ على الأصفار. عمود Item Code اختياري؛ عند غيابه لا يتغير الكود المحفوظ.</div>
       <div class="row" style="margin:12px 0"><button class="light" onclick="downloadProductTemplate()">↓ تنزيل النموذج Excel</button><label style="margin:0">اختر الملف<input type="file" id="importFile" accept=".xlsx,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="readProductImport(this)" aria-label="ملف المنتجات"></label></div>
       <div id="importResult" role="status" aria-live="polite"></div>
       <div class="actions"><button class="primary" id="importApply" onclick="applyProductImport()" disabled>تأكيد الاستيراد</button><button class="light" onclick="closeModal()">إلغاء</button></div>
@@ -2447,7 +2558,7 @@ updateCategoryFilters();updateStats();renderCart();
       if(token!==importSession||!result.isConnected)return;
       const report=checkRows(rows);preview={rows,report};
       const errors=report.errors.length?`<div class="import-error">${esc(report.errors.slice(0,25).join('\n'))}${report.errors.length>25?'\n… وبقية الأخطاء: '+(report.errors.length-25):''}\nصحّح الملف ثم أعد اختياره. لن يتم حفظ أي صف.</div>`:'';
-      result.innerHTML=`<div class="import-counts"><span>جديد: ${report.created}</span><span>تحديث: ${report.updated}</span><span>أخطاء: ${report.errors.length}</span></div>${errors}<div class="import-preview"><table><thead><tr><th>Barcode</th><th>المنتج</th><th>USD</th><th>الوحدة</th><th>الفئة</th><th>الإجراء</th></tr></thead><tbody>${report.items.slice(0,20).map(p=>`<tr><td class="barcode">${esc(p.barcode)}</td><td>${esc(p.name)}</td><td>${money(p.price)}</td><td>${esc(p.unit||'—')}</td><td>${esc(p.category||'—')}</td><td>${p.existing?'تحديث':'جديد'}</td></tr>`).join('')}</tbody></table></div><p class="muted">معاينة ${Math.min(20,report.items.length)} من ${report.total} صف.</p>`;
+      result.innerHTML=`<div class="import-counts"><span>جديد: ${report.created}</span><span>تحديث: ${report.updated}</span><span>أخطاء: ${report.errors.length}</span></div>${errors}<div class="import-preview"><table><thead><tr><th>Barcode</th><th>Item Code</th><th>المنتج</th><th>USD</th><th>الوحدة</th><th>الفئة</th><th>الإجراء</th></tr></thead><tbody>${report.items.slice(0,20).map(p=>`<tr><td class="barcode">${esc(p.barcode)}</td><td>${esc(p.code??'—')}</td><td>${esc(p.name)}</td><td>${money(p.price)}</td><td>${esc(p.unit||'—')}</td><td>${esc(p.category||'—')}</td><td>${p.existing?'تحديث':'جديد'}</td></tr>`).join('')}</tbody></table></div><p class="muted">معاينة ${Math.min(20,report.items.length)} من ${report.total} صف.</p>`;
       apply.disabled=report.errors.length>0||report.items.length===0;
     }catch(e){if(token!==importSession||!result.isConnected)return;result.innerHTML='<div class="import-error">'+esc(e.message)+'</div>';}
   };
@@ -2465,10 +2576,10 @@ updateCategoryFilters();updateStats();renderCart();
       const date=new Date().toISOString();
       for(const item of report.items){
         const current=byCode.get(item.barcode);
-        if(current){current.name=item.name;current.price=item.price;if(item.unit)current.unit=item.unit;if(item.minStock!==null)current.minStock=item.minStock;if(item.category)current.categoryId=importCategory(item.category);}
+        if(current){current.name=item.name;current.price=item.price;if(item.code!==null)current.code=item.code;if(item.unit)current.unit=item.unit;if(item.minStock!==null)current.minStock=item.minStock;if(item.category)current.categoryId=importCategory(item.category);}
         else{
           while(used.has(nextId))nextId++;
-          const p={id:nextId++,barcode:item.barcode,name:item.name,price:item.price,unit:item.unit||'ربطة',stock:item.stock??0,minStock:item.minStock??5,categoryId:importCategory(item.category)};
+          const p={id:nextId++,barcode:item.barcode,code:item.code??'',name:item.name,price:item.price,unit:item.unit||'ربطة',stock:item.stock??0,minStock:item.minStock??5,categoryId:importCategory(item.category)};
           used.add(p.id);products.push(p);byCode.set(p.barcode,p);
           if(p.stock>0)moves.push({id:Date.now()+Math.random(),date,productId:p.id,product:p.name,type:'in',amount:p.stock,oldStock:0,newStock:p.stock,note:'رصيد افتتاحي — Import Products'});
         }
@@ -2528,7 +2639,7 @@ updateCategoryFilters();updateStats();renderCart();
    if(find('saleDockLabel'))find('saleDockLabel').textContent='🧾 الفاتورة';
    if(find('invoiceEditNumber'))find('invoiceEditNumber').textContent='';
    if(find('invoiceEditOriginalTotal'))find('invoiceEditOriginalTotal').textContent='';
-   const dynamicText={pageTitle:'لوحة التحكم',todaySales:'$0.00',todayInvoices:'0',todayCash:'$0.00',todayCredit:'$0.00',todaySalesLBP:'0 ل.ل',todayCashLBP:'0 ل.ل',todayCreditLBP:'0 ل.ل',rateHome:'89,500',cartTotal:'$0.00',cartTotalLBP:'0 ل.ل',saleDockCount:'0',saleDockTotal:'0 ل.ل',saleDockUSD:'$0.00',routeCustomers:'0',routeDelivered:'0',routePending:'0',routeSales:'$0',repTotalLBP:'0 ل.ل',repTotalUSD:'$0.00',repCashLBP:'0 ل.ل',repCashUSD:'$0.00',repCreditLBP:'0 ل.ل',repCreditUSD:'$0.00',repInvoices:'0',repDelivered:'0',repPending:'0',payTotalBalance:'0 ل.ل',payToday:'0 ل.ل',invProducts:'0',invQty:'0',invLow:'0'};
+   const dynamicText={salePriceListLabel:'الأسعار الأساسية',pageTitle:'لوحة التحكم',todaySales:'$0.00',todayInvoices:'0',todayCash:'$0.00',todayCredit:'$0.00',todaySalesLBP:'0 ل.ل',todayCashLBP:'0 ل.ل',todayCreditLBP:'0 ل.ل',rateHome:'89,500',cartTotal:'$0.00',cartTotalLBP:'0 ل.ل',saleDockCount:'0',saleDockTotal:'0 ل.ل',saleDockUSD:'$0.00',routeCustomers:'0',routeDelivered:'0',routePending:'0',routeSales:'$0',repTotalLBP:'0 ل.ل',repTotalUSD:'$0.00',repCashLBP:'0 ل.ل',repCashUSD:'$0.00',repCreditLBP:'0 ل.ل',repCreditUSD:'$0.00',repInvoices:'0',repDelivered:'0',repPending:'0',payTotalBalance:'0 ل.ل',payToday:'0 ل.ل',invProducts:'0',invQty:'0',invLow:'0'};
    for(const [id,value] of Object.entries(dynamicText)){const e=find(id);if(e)e.textContent=value}
    find('sffV20Box')?.remove();
    for(const id of ['portableLink','portableResume','portableUnlink','portableSaveNow']){const e=find(id);if(e){e.removeAttribute('hidden');e.removeAttribute('disabled')}}
