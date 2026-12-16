@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V29 Mobile</title>
+<title>SFF BAKERY | V30 Mobile</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -318,6 +318,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 .price-list-row:last-child{border-bottom:0}.price-list-row b,.price-list-row small{display:block;overflow-wrap:anywhere}.price-list-row label{margin:0;min-width:0;font-size:11px}.price-list-row input{text-align:left;direction:ltr;margin:3px 0 0;padding:10px 7px;min-width:0;width:100%}.price-list-row button{font-size:12px;min-height:36px;padding:7px 10px;align-self:end}
 .price-list-row.custom-price{background:#f1f9f5}.price-list-row.hidden{display:none}.price-list-base{color:var(--muted);font-size:12px}.customer-price-label{margin-top:7px;color:#176d64;font-size:12px}
 @media(max-width:600px){.price-list-dialog{inset:3% 3% auto;padding:13px}.price-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;padding:10px}.price-list-row>.price-list-identity{grid-column:1/-1}.price-list-row input{font-size:16px}.price-list-rows{max-height:60dvh}.price-list-dialog .actions{margin-top:10px}.customer-price-label{font-size:11px}.sale-price-list-info{flex-wrap:wrap}}
+
+.vat-option{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 8px;padding:11px;border:1px solid #c5d6d5;background:#eef7f4;border-radius:10px;color:#164a47}
+.vat-option label{display:flex;align-items:center;gap:9px;margin:0;font-weight:700;color:#164a47;cursor:pointer}
+.vat-option input[type=checkbox]{appearance:auto;accent-color:#0f8179;width:22px;height:22px;min-height:0;margin:0}
+.vat-option small{font-size:11px}.vat-lines{border-bottom:1px solid var(--line);padding:3px 0 8px}.vat-lines .row{margin:7px 0;font-size:13px}.vat-lines .vat-value{text-align:left}.vat-lines small{display:block;color:var(--muted)}
+@media(max-width:600px){.vat-option{gap:6px}.vat-option small{width:100%}}
 </style>
 </head>
 <body>
@@ -374,7 +380,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
     <div id="cartEmpty" class="muted">لم تتم إضافة منتجات بعد.</div>
     <div id="cartPriceHint" class="muted hidden" style="margin:7px 0 11px">عدّل سعر الوحدة بالدولار أو الليرة. التعديل لهذه الفاتورة فقط.</div>
     <table id="cartTable" class="hidden"><thead><tr><th>Barcode</th><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead><tbody></tbody></table>
-    <div class="row" style="margin-top:12px"><span class="total">الإجمالي</span><span class="total"><span id="cartTotalLBP">0 ل.ل</span><br><small id="cartTotal">$0.00</small></span></div>
+    <div class="vat-option"><label><input type="checkbox" id="saleVatIncluded" onchange="renderCartTotals()"> VAT 11% (TTC)</label><small>الضريبة مشمولة بالسعر، لا تُضاف إلى الإجمالي.</small></div>
+    <div id="cartVatBreakdown" class="vat-lines hidden">
+      <div class="row"><span>الصافي قبل الضريبة · HT</span><span class="vat-value"><b id="cartNetLBP">0 ل.ل</b><small id="cartNetUSD">$0.00</small></span></div>
+      <div class="row"><span>VAT 11%</span><span class="vat-value"><b id="cartVatLBP">0 ل.ل</b><small id="cartVatUSD">$0.00</small></span></div>
+    </div>
+    <div class="row" style="margin-top:12px"><span id="cartGrossLabel" class="total">الإجمالي</span><span class="total"><span id="cartTotalLBP">0 ل.ل</span><br><small id="cartTotal">$0.00</small></span></div>
     <div class="actions" id="newSaleActions" style="margin-top:12px"><button class="primary" onclick="saveInvoice('cash')">💵 حفظ كاش</button><button class="dark" onclick="saveInvoice('credit')">📒 على الحساب</button></div>
     <div id="editSaleActions" class="hidden" style="margin-top:12px"><label>طريقة الدفع<select id="editInvoicePayment"><option value="cash">كاش</option><option value="credit">على الحساب</option></select></label><div class="actions"><button type="button" class="primary" onclick="saveInvoice(document.getElementById('editInvoicePayment').value)">💾 حفظ التعديل</button><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء</button></div></div>
   </div>
@@ -563,7 +574,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V29 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V30 MOBILE</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -931,10 +942,29 @@ function cartUnitUSD(price){
  const value=Number(price);return Number.isFinite(value)?String(Number(value.toFixed(6))):'';
 }
 function cartUnitLBP(price){return String(Math.round(usdToLBP(Number(price))))}
+function invoiceHasVat(invoice){return invoice?.vatIncluded===true}
+function vatBreakdown(total,included,rate=Number(db.settings.exchangeRate)||89500){
+ const gross=Number(total)||0;
+ const grossLBP=Math.round(gross*rate),grossCents=Math.round(gross*100);
+ const vatLBP=included?Math.round(grossLBP*11/111):0;
+ const vatCents=included?Math.round(grossCents*11/111):0;
+ return {grossLBP,netLBP:grossLBP-vatLBP,vatLBP,grossUSD:grossCents/100,netUSD:(grossCents-vatCents)/100,vatUSD:vatCents/100};
+}
+function invoiceItemCode(item){
+ if(item.code!==undefined&&item.code!==null)return String(item.code);
+ // Older invoices before Item Code existed can display the current product's code when available.
+ return String(db.products.find(p=>String(p.id)===String(item.productId))?.code||'');
+}
+function saleVatEnabled(){return document.getElementById('saleVatIncluded')?.checked===true}
+function setSaleVatEnabled(value){const e=document.getElementById('saleVatIncluded');if(e)e.checked=value===true}
 function renderCartTotals(){
  const cartUSD=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
  cartTotal.textContent=money(cartUSD);
  const ctl=document.getElementById('cartTotalLBP');if(ctl)ctl.textContent=moneyLBP(usdToLBP(cartUSD));
+ const vat=saleVatEnabled(),parts=vatBreakdown(cartUSD,vat);
+ document.getElementById('cartVatBreakdown')?.classList.toggle('hidden',!vat);
+ const vatLabels={cartGrossLabel:vat?'الإجمالي TTC':'الإجمالي',cartNetLBP:moneyLBP(parts.netLBP),cartNetUSD:money(parts.netUSD),cartVatLBP:moneyLBP(parts.vatLBP),cartVatUSD:money(parts.vatUSD)};
+ for(const [id,value] of Object.entries(vatLabels)){const el=document.getElementById(id);if(el)el.textContent=value;}
  document.getElementById('saleDockCount').textContent=cart.reduce((n,x)=>n+Number(x.qty),0);
  document.getElementById('saleDockTotal').textContent=moneyLBP(usdToLBP(cartUSD));
  document.getElementById('saleDockUSD').textContent=money(cartUSD);
@@ -953,7 +983,7 @@ function syncCartLine(index){
 function renderCart(){
  cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
  document.getElementById('cartPriceHint')?.classList.toggle('hidden',!cart.length);
- cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}${x.code?'<div class="muted barcode">Code: '+esc(x.code)+'</div>':''}</td>
+ cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}${invoiceItemCode(x)?'<div class="muted barcode">Item Code: '+esc(invoiceItemCode(x))+'</div>':''}</td>
  <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="number" inputmode="decimal" min="0.000001" step="any" value="${esc(x.qty)}" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
  <td><div class="cart-price-editor"><label class="cart-price-field"><span>USD $</span><input id="cartPriceUSD${i}" aria-label="سعر الوحدة بالدولار ${esc(x.name)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(cartUnitUSD(x.price))}" onchange="setCartPrice(${i},'USD',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label>
  <label class="cart-price-field"><span>LBP ل.ل</span><input id="cartPriceLBP${i}" aria-label="سعر الوحدة بالليرة ${esc(x.name)}" type="number" inputmode="numeric" min="0" step="1" value="${esc(cartUnitLBP(x.price))}" onchange="setCartPrice(${i},'LBP',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label></div></td>
@@ -999,7 +1029,7 @@ function saveInvoice(payment){
  // Negative stock is permitted for bakery sales. Never silently clamp quantities to zero.
  for(const it of cart){if(!Number.isFinite(Number(it.qty))||Number(it.qty)<=0||!Number.isFinite(Number(it.price))||Number(it.price)<0)return alert('كمية أو سعر غير صحيح: '+it.name);}
  let cid=+saleCustomer.value, c=db.customers.find(x=>x.id===cid), total=cart.reduce((s,x)=>s+x.price*x.qty,0);
- let inv={id:Date.now(),number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,items:cart.map(x=>({...x}))};
+ let inv={id:Date.now(),number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0,items:cart.map(x=>({...x,code:invoiceItemCode(x)}))};
  db.invoices.unshift(inv);
  cart.forEach(it=>{
    const p=db.products.find(p=>p.id===it.productId);
@@ -1009,7 +1039,7 @@ function saveInvoice(payment){
      db.stockMoves.unshift({id:Date.now()+Math.random(),date:new Date().toISOString(),productId:p.id,product:p.name,type:'out',amount:q,oldStock,newStock:p.stock,note:'بيع '+inv.number});
    }
  });
- if(payment==='credit'&&c)c.balance+=total;persist();cart=[];renderCart();alert('تم حفظ الفاتورة '+inv.number);show('invoices');}
+ if(payment==='credit'&&c)c.balance+=total;persist();cart=[];setSaleVatEnabled(false);renderCart();alert('تم حفظ الفاتورة '+inv.number);show('invoices');}
 function categoryName(id){return (db.categories.find(c=>String(c.id)===String(id))||{}).name||''}
 function categoryKey(name){return String(name??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
 function nextCategoryId(list=db.categories){let id=Date.now();while(list.some(c=>String(c.id)===String(id)))id++;return id}
@@ -1376,7 +1406,7 @@ function renderInvoices(){
  });
  invoiceList.innerHTML=a.map(x=>`<div class="card">
    <div class="row"><div><b>${x.number}</b>
-   <div class="muted">${esc(x.customer)} — ${new Date(x.date).toLocaleString('ar-LB')}</div></div>
+   <div class="muted">${esc(x.customer)} — ${new Date(x.date).toLocaleString('ar-LB')}</div>${invoiceHasVat(x)?'<small class="muted">VAT 11% · TTC</small>':''}</div>
    <span class="pill">${moneyLBP(usdToLBP(x.total))}<br><small>${money(x.total)}</small></span></div>
    <div class="actions" style="margin-top:9px">
      <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
@@ -1437,14 +1467,14 @@ function syncInvoiceEditUI(){
 }
 function captureSaleDraft(){
  const el=id=>document.getElementById(id);
- return {cart:cart.map(i=>({...i})),customer:el('saleCustomer').value,search:el('saleSearch').value,category:el('saleCategoryFilter').value,barcode:el('barcodeInput').value};
+ return {cart:cart.map(i=>({...i})),customer:el('saleCustomer').value,search:el('saleSearch').value,category:el('saleCategoryFilter').value,barcode:el('barcodeInput').value,vatIncluded:saleVatEnabled()};
 }
 function restoreInvoiceEditDraft(){
  if(!invoiceEditSession)return;
  const draft=invoiceEditSession.draft;
  invoiceEditSession=null;
  clearTimeout(barcodeIdleTimer);barcodeIdleTimer=null;
- closeScanner();cart=draft.cart.map(i=>({...i}));fillCustomers();
+ closeScanner();cart=draft.cart.map(i=>({...i}));setSaleVatEnabled(draft.vatIncluded);fillCustomers();
  const el=id=>document.getElementById(id);
  if(db.customers.some(c=>String(c.id)===draft.customer))el('saleCustomer').value=draft.customer;
  else el('saleCustomer').value=String(db.customers[0]?.id??'');
@@ -1478,7 +1508,8 @@ function editInvoice(id){
  invoiceEditSession={original:JSON.parse(JSON.stringify(x)),origin,draft:captureSaleDraft()};
  clearTimeout(barcodeIdleTimer);barcodeIdleTimer=null;
  closeModal();closeScanner();
- cart=x.items.map(item=>({...item,qty:Number(item.qty),price:Number(item.price)}));
+ cart=x.items.map(item=>({...item,code:invoiceItemCode(item),qty:Number(item.qty),price:Number(item.price)}));
+ setSaleVatEnabled(invoiceHasVat(x));
  const el=id=>document.getElementById(id);
  el('saleSearch').value='';el('saleCategoryFilter').value='';el('barcodeInput').value='';
  el('saleStatus').classList.add('hidden');
@@ -1508,7 +1539,7 @@ function saveEditedInvoice(id,payment,newCart,customerValue){
   if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0||!Number.isSafeInteger(Number(item.productId))){
    alert('تحقق من الكمية والسعر للمنتج: '+item.name);return false;
   }
-  newItems.push({...item,qty,price});
+  newItems.push({...item,code:invoiceItemCode(item),qty,price});
  }
  const oldQty=new Map(),newQty=new Map();
  for(const item of original.items){const k=String(item.productId);oldQty.set(k,(oldQty.get(k)||0)+Number(item.qty||0));}
@@ -1516,7 +1547,7 @@ function saveEditedInvoice(id,payment,newCart,customerValue){
  const total=newItems.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
  if(!Number.isFinite(total)){alert('الإجمالي غير صحيح.');return false;}
  // Keep the same invoice ID, number and date. This is an update, not a second sale.
- const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:newItems,total};
+ const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:newItems,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0};
  const balanceDelta=new Map();
  if(original.payment==='credit')balanceDelta.set(String(original.customerId),-Number(original.total||0));
  if(payment==='credit'){
@@ -1557,9 +1588,10 @@ function renderOrders(){
         <span class="pill">${delivered?'✅ تم التسليم':'⏳ قيد التوزيع'}</span>
       </div>
       <div class="invoice-box" style="margin-top:9px">
-        ${x.items.map(i=>`<div class="row" style="padding:4px 0"><span>${esc(i.name)}</span><b>${i.qty}</b><span>${moneyLBP(usdToLBP(i.qty*i.price))}</span></div>`).join('')}
+        ${x.items.map(i=>`<div class="row" style="padding:4px 0"><span>${esc(i.name)}${invoiceItemCode(i)?'<small class="muted barcode" style="display:block">Item Code: '+esc(invoiceItemCode(i))+'</small>':''}</span><b>${i.qty}</b><span>${moneyLBP(usdToLBP(i.qty*i.price))}</span></div>`).join('')}
         <div class="line"></div>
-        <div class="row"><b>الإجمالي</b><b>${moneyLBP(usdToLBP(x.total))}</b></div>
+        ${invoiceHasVat(x)?`<div class="row"><span>الصافي HT</span><b>${moneyLBP(vatBreakdown(x.total,true).netLBP)}</b></div><div class="row"><span>VAT 11%</span><b>${moneyLBP(vatBreakdown(x.total,true).vatLBP)}</b></div>`:''}
+        <div class="row"><b>${invoiceHasVat(x)?'الإجمالي TTC':'الإجمالي'}</b><b>${moneyLBP(usdToLBP(x.total))}</b></div>
       </div>
       <div class="actions" style="margin-top:9px">
         <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
@@ -1691,10 +1723,11 @@ function buildReceiptPages(invoice,paperWidth){
  const date=new Date(invoice.date);
  const dateLabel=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
  const shop=String(settings.shop||'SFF BAKERY'),seller=String(settings.seller||'بائع وتوزيع الخبز'),customer=String(invoice.customer||'زبون نقدي');
- const paid=invoice.payment==='cash';
+ const paid=invoice.payment==='cash',included=invoiceHasVat(invoice),vat=vatBreakdown(invoice.total,included,rate);
  const rows=invoice.items.map(item=>{
    const product=receiptWrap(measure,item.name,body,nameSize,true);
-   const codes=item.barcode?receiptWrap(measure,item.barcode,body,2.65,false):[];
+   const code=invoiceItemCode(item);
+   const codes=[...(code?receiptWrap(measure,'Item Code: '+code,body,2.65,false):[]),...(item.barcode?receiptWrap(measure,item.barcode,body,2.65,false):[])];
    return {item,product,codes,h:product.length*4.65+codes.length*3.45+9.1};
  });
  const pages=[];
@@ -1765,7 +1798,7 @@ function buildReceiptPages(invoice,paperWidth){
   });
  }
  function pageEnd(){pages.push({...page,height:Math.max(55,Math.ceil(page.y+7))});page={ops:[],y:4}}
- const totalsReserve=42;
+ const totalsReserve=42+(included?12:0);
  header();
  for(let i=0;i<rows.length;i++){
   const reserve=i===rows.length-1?totalsReserve:9;
@@ -1778,10 +1811,14 @@ function buildReceiptPages(invoice,paperWidth){
    center('يتبع…',2.9,false,0,'#555');pageEnd();header(true);
  }
  add(3,()=>{});
+ if(included){
+  pair('الصافي HT',receiptLBP(vat.netLBP)+' ل.ل',3.0,true,5.5);
+  pair('VAT 11%',receiptLBP(vat.vatLBP)+' ل.ل',3.0,true,5.5);
+ }
  add(15,(ctx,y)=>{
   ctx.fillStyle='#f1f1f1';ctx.fillRect(M,y,body,13.5);
   ctx.strokeStyle='#222';ctx.lineWidth=.28;ctx.strokeRect(M,y,body,13.5);
-  receiptText(ctx,'الإجمالي',W-M-2,y+3.5,{size:3.35,bold:true});
+  receiptText(ctx,included?'الإجمالي TTC':'الإجمالي',W-M-2,y+3.5,{size:3.35,bold:true});
   receiptText(ctx,receiptLBP(Number(invoice.total)*rate)+' ل.ل',W/2,y+9.2,{size:narrow?4.3:5.0,bold:true,align:'center',maxWidth:body-3});
  });
  pair('المقابل بالدولار',money(invoice.total),3.2,true,5.5);
@@ -1872,10 +1909,11 @@ function printInvoice(id){
  let x=db.invoices.find(i=>i.id===id);if(!x)return;
  const rate=Number(db.settings.exchangeRate)||89500;
  const width=receiptPaper();
+ const included=invoiceHasVat(x),vat=vatBreakdown(x.total,included,rate);
  const date=new Date(x.date);
  let rows=x.items.map(i=>`<tr>
    <td class="qty">${i.qty}</td>
-   <td class="name">${esc(i.name)}<br><span class="barcode">${esc(i.barcode)}</span></td>
+   <td class="name">${esc(i.name)}${invoiceItemCode(i)?'<br><span class="barcode">Item Code: '+esc(invoiceItemCode(i))+'</span>':''}<br><span class="barcode">${esc(i.barcode)}</span></td>
    <td class="price">${moneyLBP(usdToLBP(i.price))}<br><small>${money(i.price)}</small></td>
    <td class="sum">${moneyLBP(usdToLBP(i.price*i.qty))}</td>
  </tr>`).join('');
@@ -1900,7 +1938,7 @@ function printInvoice(id){
  th{font-size:9px;border-bottom:1px solid #111;padding:4px 1px}
  td{font-size:9px;border-bottom:1px dashed #aaa;padding:5px 1px;vertical-align:top}
  .qty{width:9%;text-align:center}.name{width:40%;text-align:right}.price{width:24%;text-align:center}.sum{width:27%;text-align:left}
- .barcode{font-family:monospace;font-size:8px;direction:ltr}
+ .barcode{font-family:monospace;font-size:8px;direction:ltr;overflow-wrap:anywhere;word-break:break-word}
  .totals{margin-top:8px;font-size:11px}
  .totals div{display:flex;justify-content:space-between;padding:3px 0}
  .grand{font-size:15px;font-weight:bold;border-top:1px solid #111;border-bottom:1px solid #111;padding:6px 0!important}
@@ -1926,7 +1964,8 @@ function printInvoice(id){
  <table><thead><tr><th>Qty</th><th>المنتج / Barcode</th><th>السعر</th><th>الإجمالي</th></tr></thead>
  <tbody>${rows}</tbody></table>
  <div class="totals">
-   <div><span>الإجمالي ل.ل</span><b>${moneyLBP(x.total*rate)}</b></div>
+   ${included?`<div><span>الصافي HT</span><b>${moneyLBP(vat.netLBP)}</b></div><div><span>VAT 11%</span><b>${moneyLBP(vat.vatLBP)}</b></div>`:''}
+   <div><span>${included?'الإجمالي TTC':'الإجمالي ل.ل'}</span><b>${moneyLBP(x.total*rate)}</b></div>
    <div><span>المقابل $</span><b>${money(x.total)}</b></div>
    <div class="grand"><span>المستحق</span><b>${moneyLBP(x.total*rate)}</b></div>
  </div>
@@ -2264,7 +2303,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v29",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v30",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -2634,12 +2673,14 @@ updateCategoryFilters();updateStats();renderCart();
    const cartTable=find('cartTable');if(cartTable){cartTable.classList.add('hidden');const tbody=cartTable.querySelector('tbody');if(tbody)tbody.textContent=''}
    find('cartEmpty')?.classList.remove('hidden');
    find('cartPriceHint')?.classList.add('hidden');
+   find('cartVatBreakdown')?.classList.add('hidden');
+   if(find('saleVatIncluded')){find('saleVatIncluded').checked=false;find('saleVatIncluded').removeAttribute('checked')}
    find('invoiceEditBanner')?.classList.add('hidden');find('editSaleActions')?.classList.add('hidden');find('newSaleActions')?.classList.remove('hidden');
    if(find('saleModeTitle'))find('saleModeTitle').textContent='🧾 فاتورة جديدة';
    if(find('saleDockLabel'))find('saleDockLabel').textContent='🧾 الفاتورة';
    if(find('invoiceEditNumber'))find('invoiceEditNumber').textContent='';
    if(find('invoiceEditOriginalTotal'))find('invoiceEditOriginalTotal').textContent='';
-   const dynamicText={salePriceListLabel:'الأسعار الأساسية',pageTitle:'لوحة التحكم',todaySales:'$0.00',todayInvoices:'0',todayCash:'$0.00',todayCredit:'$0.00',todaySalesLBP:'0 ل.ل',todayCashLBP:'0 ل.ل',todayCreditLBP:'0 ل.ل',rateHome:'89,500',cartTotal:'$0.00',cartTotalLBP:'0 ل.ل',saleDockCount:'0',saleDockTotal:'0 ل.ل',saleDockUSD:'$0.00',routeCustomers:'0',routeDelivered:'0',routePending:'0',routeSales:'$0',repTotalLBP:'0 ل.ل',repTotalUSD:'$0.00',repCashLBP:'0 ل.ل',repCashUSD:'$0.00',repCreditLBP:'0 ل.ل',repCreditUSD:'$0.00',repInvoices:'0',repDelivered:'0',repPending:'0',payTotalBalance:'0 ل.ل',payToday:'0 ل.ل',invProducts:'0',invQty:'0',invLow:'0'};
+   const dynamicText={cartGrossLabel:'الإجمالي',cartNetLBP:'0 ل.ل',cartNetUSD:'$0.00',cartVatLBP:'0 ل.ل',cartVatUSD:'$0.00',salePriceListLabel:'الأسعار الأساسية',pageTitle:'لوحة التحكم',todaySales:'$0.00',todayInvoices:'0',todayCash:'$0.00',todayCredit:'$0.00',todaySalesLBP:'0 ل.ل',todayCashLBP:'0 ل.ل',todayCreditLBP:'0 ل.ل',rateHome:'89,500',cartTotal:'$0.00',cartTotalLBP:'0 ل.ل',saleDockCount:'0',saleDockTotal:'0 ل.ل',saleDockUSD:'$0.00',routeCustomers:'0',routeDelivered:'0',routePending:'0',routeSales:'$0',repTotalLBP:'0 ل.ل',repTotalUSD:'$0.00',repCashLBP:'0 ل.ل',repCashUSD:'$0.00',repCreditLBP:'0 ل.ل',repCreditUSD:'$0.00',repInvoices:'0',repDelivered:'0',repPending:'0',payTotalBalance:'0 ل.ل',payToday:'0 ل.ل',invProducts:'0',invQty:'0',invLow:'0'};
    for(const [id,value] of Object.entries(dynamicText)){const e=find(id);if(e)e.textContent=value}
    find('sffV20Box')?.remove();
    for(const id of ['portableLink','portableResume','portableUnlink','portableSaveNow']){const e=find(id);if(e){e.removeAttribute('hidden');e.removeAttribute('disabled')}}
@@ -2749,7 +2790,7 @@ updateCategoryFilters();updateStats();renderCart();
    try{const r=await handleRecord();if(r&&r.dataset===db.portableMeta?.id)await activateRecord(r,false)}catch(e){}
  }
  function resetAfterLoad(){
-   closeScanner();closeModal();invoiceEditSession=null;cart=[];syncInvoiceEditUI();renderCart();
+   closeScanner();closeModal();invoiceEditSession=null;cart=[];setSaleVatEnabled(false);syncInvoiceEditUI();renderCart();
    const fields={shopName:db.settings.shop,sellerName:db.settings.seller||'',shopPhone:db.settings.phone||'',shopAddress:db.settings.address||'',shopWhatsApp:db.settings.whatsapp||'',paper:db.settings.paper||'80mm',exchangeRate:db.settings.exchangeRate||89500,printerIP:db.settings.printerIP||'',printerPort:db.settings.printerPort||9100,sffBridgeUrl:db.settings.printerBridgeUrl||''};
    for(const [key,value] of Object.entries(fields)){if($(key))$(key).value=value}
    for(const id of ['pSearch','saleSearch','cSearch','stockSearch','invoiceSearch','orderSearch','routeSearch','categorySearch','paymentSearch','barcodeInput'])if($(id))$(id).value='';
