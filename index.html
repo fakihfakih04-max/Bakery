@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V34 Mobile Print</title>
+<title>SFF BAKERY | V35 Fast Print</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -549,6 +549,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
  <div class="card" id="printerSettingsCard">
   <h3>🖨️ إعدادات الطابعة</h3>
   <label>حجم الورق<select id="paper"><option value="58mm">58mm</option><option value="80mm" selected>80mm</option></select></label>
+  <label>سرعة الطباعة<select id="printerSpeed"><option value="fast" selected>⚡ Fast Print — سريع (Thermal)</option><option value="standard">Standard — التصميم العادي</option></select></label>
+  <div class="import-note">السريع: وصل حراري مختصر، دقة رأس الطابعة، وحجم ملف أخف. عند المشاركة لتطبيق الهاتف جرّب الصورة أولاً إذا كانت الفاتورة صورة واحدة. يبقى PDF العادي للمشاركة مع الزبون.</div>
   <label>طريقة الطباعة<select id="printerMode" onchange="sffPrinterModeChanged()">
    <option value="system">طباعة النظام (USB / Wi-Fi / Bluetooth Print Service)</option>
    <option value="phone">تطبيق طباعة الهاتف (Bluetooth / Wi-Fi)</option>
@@ -567,7 +569,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
     <label>Service UUID<input id="printerBleService" dir="ltr" placeholder="FFE0 أو UUID كامل" autocomplete="off"></label>
     <label>Write characteristic UUID<input id="printerBleCharacteristic" dir="ltr" placeholder="FFE1 أو UUID كامل" autocomplete="off"></label>
    </div>
-   <label>حجم حزمة Bluetooth<select id="printerBleChunk"><option value="20">20 bytes – توافق أعلى</option><option value="100">100 bytes</option><option value="180">180 bytes</option></select></label>
+   <label>حجم حزمة Bluetooth<select id="printerBleChunk"><option value="20">20 bytes – توافق أعلى</option><option value="100">100 bytes – أسرع (اختبر أولاً)</option><option value="180">180 bytes – أسرع (اختبر أولاً)</option></select></label>
    <div class="actions">
     <button class="primary" id="printerConnect" onclick="sffConnectPrinterButton()">🔗 اتصال Bluetooth</button>
     <button class="light" onclick="sffDisconnectPrinter()">قطع الاتصال</button>
@@ -611,7 +613,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V34 MOBILE</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V35 FAST PRINT</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -661,6 +663,7 @@ function normalizeBakeryData(data,migrateLegacy=false){
  if(!data.settings.shop||data.settings.shop==='SIF Bread Sales')data.settings.shop='SFF BAKERY';
  if(data.settings.printerBridgeUrl===undefined){data.settings.printerBridgeUrl='';if(migrateLegacy){try{data.settings.printerBridgeUrl=localStorage.getItem('sff_printer_bridge_url')||''}catch(e){}}}
  if(!['system','phone','ble','bridge'].includes(data.settings.printerMode))data.settings.printerMode='system';
+ if(!['fast','standard'].includes(data.settings.printerSpeed))data.settings.printerSpeed='fast';
  if(!['auto','custom'].includes(data.settings.printerBleProfile))data.settings.printerBleProfile='auto';
  if(![20,100,180].includes(Number(data.settings.printerBleChunk)))data.settings.printerBleChunk=20;
  if(!['auto','384','512','576'].includes(String(data.settings.printerDots)))data.settings.printerDots='auto';
@@ -1781,11 +1784,16 @@ function receiptRule(ctx,x1,x2,y,weight=.23,color='#333'){
  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
 }
 function receiptLBP(n){return Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0})}
-function buildReceiptPages(invoice,paperWidth){
- const W=receiptPaper(paperWidth),M=W===80?4:3,body=W-2*M,scale=RECEIPT_DPI_SCALE;
- const settings=db.settings,rate=Number(settings.exchangeRate)||89500;
+function buildReceiptPages(invoice,paperWidth,fast=false,settings=db.settings){
+ const W=receiptPaper(paperWidth),M=W===80?4:3,body=W-2*M;
+ // Native printer-width bitmap: no oversampling in Fast Print.
+ const configuredDots=Number(settings.printerDots);
+ const dots=[384,512,576].includes(configuredDots)&&['ble','bridge'].includes(settings.printerMode)?configuredDots:(W===80?576:384);
+ const scale=fast?dots/W:RECEIPT_DPI_SCALE;
+ const maxPageMM=fast?Math.min(520,Math.floor(3900/scale)):RECEIPT_MAX_PAGE_MM;
+ const rate=Number(settings.exchangeRate)||89500;
  const narrow=W===58, nameSize=narrow?3.2:4.8, infoSize=narrow?3.0:4.5;
- const codeSize=narrow?2.65:3.8, nameLH=narrow?4.65:6.2, codeLH=narrow?3.45:5.1;
+ const codeSize=narrow?2.65:3.8, nameLH=fast?(narrow?4.1:5.6):(narrow?4.65:6.2), codeLH=fast?(narrow?3.15:4.5):(narrow?3.45:5.1);
  const measure=document.createElement('canvas').getContext('2d');
  const date=new Date(invoice.date);
  const dateLabel=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -1794,24 +1802,39 @@ function buildReceiptPages(invoice,paperWidth){
  const rows=invoice.items.map(item=>{
    const product=receiptWrap(measure,item.name,body,nameSize,true);
    const code=invoiceItemCode(item);
-   const codes=[...(code?receiptWrap(measure,'Item Code: '+code,body,codeSize,!narrow):[]),...(item.barcode?receiptWrap(measure,item.barcode,body,codeSize,!narrow):[])];
-   return {item,product,codes,h:product.length*nameLH+codes.length*codeLH+(narrow?9.1:10.5)};
+   const combined=[code?'Item Code: '+code:'',item.barcode||''].filter(Boolean);
+   const codes=fast&&combined.length?receiptWrap(measure,combined.join('  |  '),body,codeSize,!narrow):[...(code?receiptWrap(measure,'Item Code: '+code,body,codeSize,!narrow):[]),...(item.barcode?receiptWrap(measure,item.barcode,body,codeSize,!narrow):[])];
+   return {item,product,codes,h:product.length*nameLH+codes.length*codeLH+(fast?(narrow?6.4:7.8):(narrow?9.1:10.5))};
  });
  const pages=[];
  // Draw calls recorded in millimeters; the final canvas is sized only after the receipt is laid out.
- let page={ops:[],y:4};
+ let page={ops:[],y:fast?2:4};
  const add=(h,draw)=>{page.ops.push({y:page.y,draw});page.y+=h};
- const line=(gap=3)=>add(gap,(ctx,y)=>receiptRule(ctx,M,W-M,y+gap/2));
+ const line=(gap=3)=>{if(fast)gap=Math.min(gap,1.8);add(gap,(ctx,y)=>receiptRule(ctx,M,W-M,y+gap/2))};
  function center(value,size=3.4,bold=false,gap=1.0,color='#151515'){
   if(!narrow){size=Math.max(size,4.1);bold=true;color='#000'}
   const lines=receiptWrap(measure,value,body,size,bold);
-  const lh=size+1.2;
+  const lh=size+(fast?.65:1.2);
+  if(fast)gap=Math.min(gap,.4);
   add(lines.length*lh+gap,(ctx,y)=>lines.forEach((l,i)=>receiptText(ctx,l,W/2,y+lh*(i+.5),{size,bold,align:'center',color})));
  }
  function info(label,value){
+  if(fast){
+   const labelWithColon=label+':';
+   receiptFont(measure,infoSize,true);
+   const labelWidth=measure.measureText(labelWithColon).width;
+   const valueWidth=body-labelWidth-2;
+   if(valueWidth>=body*.42&&measure.measureText(String(value)).width<=valueWidth){
+    const h=infoSize+1.1;
+    add(h,(ctx,y)=>{
+     receiptText(ctx,labelWithColon,W-M,y+h/2,{size:infoSize,bold:true,align:'right'});
+     receiptText(ctx,value,M,y+h/2,{size:infoSize,bold:true,align:'left'});
+    });return;
+   }
+  }
   const lines=receiptWrap(measure,value,body,infoSize,true);
-  const labelH=narrow?3.5:5.5,lh=infoSize+1.3;
-  add(labelH+lines.length*lh+1.5,(ctx,y)=>{
+  const labelH=fast?(narrow?3.4:4.6):(narrow?3.5:5.5),lh=infoSize+(fast?.7:1.3);
+  add(labelH+lines.length*lh+(fast?.5:1.5),(ctx,y)=>{
    receiptText(ctx,label,W-M,y+labelH/2,{size:narrow?2.65:4.0,bold:!narrow,color:narrow?'#474747':'#000'});
    lines.forEach((l,i)=>receiptText(ctx,l,W-M,y+labelH+lh*(i+.5),{size:infoSize,bold:true,align:'right'}));
   });
@@ -1819,10 +1842,10 @@ function buildReceiptPages(invoice,paperWidth){
  function pair(label,value,size=2.9,bold=false,height=5){
   const leftWidth=body*.58,rightWidth=body-leftWidth-1.2;
   if(!narrow){
-   size=Math.max(size,4.05);bold=true;height=Math.max(height,size+2.2);
+   size=Math.max(size,4.05);bold=true;height=Math.max(height,size+(fast?1.1:2.2));
    receiptFont(measure,size,true);
    if(measure.measureText(String(label)).width>rightWidth||measure.measureText(String(value)).width>leftWidth){
-    const labels=receiptWrap(measure,label,body,size,true),values=receiptWrap(measure,value,body,size,true),lh=size+1.3;
+    const labels=receiptWrap(measure,label,body,size,true),values=receiptWrap(measure,value,body,size,true),lh=size+(fast?.75:1.3);
     add((labels.length+values.length)*lh+1,(ctx,y)=>{
      labels.forEach((l,i)=>receiptText(ctx,l,W-M,y+lh*(i+.5),{size,bold:true,color:'#000'}));
      values.forEach((l,i)=>receiptText(ctx,l,M,y+lh*(labels.length+i+.5),{size,bold:true,align:'left',color:'#000'}));
@@ -1839,9 +1862,9 @@ function buildReceiptPages(invoice,paperWidth){
   return {qx:W-M-qW/2,px:W-M-qW-priceW/2,sx:M+sumW/2,qW,priceW,sumW};
  }
  function tableHead(){
-  const h=narrow?7:9.5;
+  const h=fast?(narrow?5.9:6.6):(narrow?7:9.5);
   add(h,(ctx,y)=>{
-   if(narrow){ctx.fillStyle='#eeeeee';ctx.fillRect(M,y+.3,body,6.1)}else receiptRule(ctx,M,W-M,y+h-.5,.35,'#000');
+   if(narrow&&!fast){ctx.fillStyle='#eeeeee';ctx.fillRect(M,y+.3,body,6.1)}else receiptRule(ctx,M,W-M,y+h-.5,.35,'#000');
    const c=columnLayout(),small=narrow?2.55:3.7;
    receiptText(ctx,'الكمية',c.qx,y+h/2,{size:small,bold:true,align:'center',maxWidth:c.qW-.8});
    receiptText(ctx,'سعر الوحدة ل.ل',c.px,y+h/2,{size:small,bold:true,align:'center',maxWidth:c.priceW-.8});
@@ -1866,37 +1889,37 @@ function buildReceiptPages(invoice,paperWidth){
  function drawRow(row){
   const {item,product,codes,h}=row;
   add(h,(ctx,y)=>{
-   let yy=y+2;
+   let yy=y+(fast?.6:2);
    product.forEach(l=>{receiptText(ctx,l,W-M,yy+nameLH/2,{size:nameSize,bold:true,align:'right'});yy+=nameLH});
    codes.forEach(l=>{receiptText(ctx,l,W-M,yy+codeLH/2,{size:codeSize,bold:!narrow,dir:'ltr',align:'right',color:narrow?'#444':'#000'});yy+=codeLH});
-   const c=columnLayout(),nSize=narrow?3.05:4.4,cy=yy+(narrow?3:3.8);
+   const c=columnLayout(),nSize=narrow?3.05:4.4,cy=yy+(fast?(narrow?2.4:3.2):(narrow?3:3.8));
    receiptText(ctx,String(item.qty),c.qx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.qW-.8});
    receiptText(ctx,receiptLBP(Number(item.price)*rate),c.px,cy,{size:nSize,bold:!narrow,align:'center',dir:'ltr',maxWidth:c.priceW-.8});
    receiptText(ctx,receiptLBP(Number(item.price)*Number(item.qty)*rate),c.sx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.sumW-.8});
    receiptRule(ctx,M,W-M,y+h-.6,narrow?.16:.25,narrow?'#999':'#000');
   });
  }
- function pageEnd(){pages.push({...page,height:Math.max(55,Math.ceil(page.y+7))});page={ops:[],y:4}}
+ function pageEnd(){pages.push({...page,height:Math.max(55,Math.ceil(page.y+(fast?5:7)))});page={ops:[],y:fast?2:4}}
  const totalsReserve=(narrow?42:58)+(included?(narrow?12:16):0);
  header();
  for(let i=0;i<rows.length;i++){
   const reserve=i===rows.length-1?totalsReserve:9;
-  if(page.y+rows[i].h+reserve>RECEIPT_MAX_PAGE_MM&&page.y>60&&i>0){
+  if(page.y+rows[i].h+reserve>maxPageMM&&page.y>60&&i>0){
    center('يتبع…',2.9,false,0,'#555');pageEnd();tableHead();
   }
   drawRow(rows[i]);
  }
- if(page.y+totalsReserve>RECEIPT_MAX_PAGE_MM&&rows.length){
+ if(page.y+totalsReserve>maxPageMM&&rows.length){
    center('يتبع…',2.9,false,0,'#555');pageEnd();
  }
- add(3,()=>{});
+ add(fast?1:3,()=>{});
  if(included){
   pair('الصافي HT',receiptLBP(vat.netLBP)+' ل.ل',3.0,true,5.5);
   pair('VAT 11%',receiptLBP(vat.vatLBP)+' ل.ل',3.0,true,5.5);
  }
  const totalH=narrow?15:21;
  add(totalH,(ctx,y)=>{
-  if(narrow){ctx.fillStyle='#f1f1f1';ctx.fillRect(M,y,body,13.5)}
+  if(narrow&&!fast){ctx.fillStyle='#f1f1f1';ctx.fillRect(M,y,body,13.5)}
   ctx.strokeStyle='#000';ctx.lineWidth=.35;ctx.strokeRect(M,y,body,totalH-1.5);
   receiptText(ctx,included?'الإجمالي TTC':'الإجمالي',W-M-2,y+(narrow?3.5:5),{size:narrow?3.35:4.8,bold:true});
   receiptText(ctx,receiptLBP(Number(invoice.total)*rate)+' ل.ل',W/2,y+(narrow?9.2:13.5),{size:narrow?4.3:6.3,bold:true,align:'center',maxWidth:body-3});
@@ -1911,7 +1934,7 @@ function buildReceiptPages(invoice,paperWidth){
   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,p.height);
   for(const cmd of p.ops)cmd.draw(ctx,cmd.y);
   if(pages.length>1)receiptText(ctx,(index+1)+' / '+pages.length,W/2,p.height-3,{size:narrow?2.6:3.6,bold:!narrow,color:'#000',align:'center',dir:'ltr'});
-  const image=canvas.toDataURL('image/jpeg',.95);
+  const image=canvas.toDataURL('image/jpeg',fast?.86:.95);
   if(!image.startsWith('data:image/jpeg;base64,'))throw Error('تعذر إنشاء صورة الفاتورة.');
   return {widthMm:W,heightMm:p.height,pxWidth:canvas.width,pxHeight:canvas.height,image};
  });
@@ -1991,7 +2014,7 @@ function printInvoice(id){
  const settings={...db.settings};
  return sffDispatchPrint(x,settings,false);
 }
-function printInvoiceSystem(x,width=receiptPaper()){
+function printInvoiceSystem(x,width=receiptPaper(),fast=db.settings.printerSpeed!=='standard'){
  if(!x)return;
  const rate=Number(db.settings.exchangeRate)||89500;
  const included=invoiceHasVat(x),vat=vatBreakdown(x.total,included,rate);
@@ -2044,6 +2067,16 @@ function printInvoiceSystem(x,width=receiptPaper()){
  .totals{font-size:17px}.totals div{gap:5px;flex-wrap:wrap}
  .grand{font-size:23px}
  .rate,.footer,.payment-state{font-size:16px;line-height:1.45}
+ `:''}
+ ${fast?`
+ .receipt{padding:2mm 3mm 3mm}
+ .shop,.title{margin:0}.meta,.contact,.customer,.rate,.payment-state,.footer{line-height:1.2;margin-top:1px}
+ .line{margin:3px 0}
+ th,td{padding:2px 1px;line-height:1.15}
+ .product td.name{padding:3px 0 1px;line-height:1.15}
+ .amounts td{padding:1px 1px 3px}
+ .totals{margin-top:3px}.totals div{padding:1px 0}.grand{padding:3px 0!important}
+ .footer{margin-top:4px}
  `:''}
  @media print{body{width:${width}mm}.receipt{width:${width}mm}}
  </style></head><body><div class="receipt">
@@ -2109,7 +2142,7 @@ function sffPrinterModeChanged(){
 }
 function sffSyncPrinterSettings(){
  const d=db.settings;
- const values={paper:d.paper||'80mm',printerMode:d.printerMode||'system',printerBleProfile:d.printerBleProfile||'auto',printerBleService:d.printerBleService||'',printerBleCharacteristic:d.printerBleCharacteristic||'',printerBleChunk:String(d.printerBleChunk||20),printerDots:String(d.printerDots||'auto'),printerIP:d.printerIP||'',printerPort:d.printerPort||9100,sffBridgeUrl:d.printerBridgeUrl||''};
+ const values={paper:d.paper||'80mm',printerSpeed:d.printerSpeed==='standard'?'standard':'fast',printerMode:d.printerMode||'system',printerBleProfile:d.printerBleProfile||'auto',printerBleService:d.printerBleService||'',printerBleCharacteristic:d.printerBleCharacteristic||'',printerBleChunk:String(d.printerBleChunk||20),printerDots:String(d.printerDots||'auto'),printerIP:d.printerIP||'',printerPort:d.printerPort||9100,sffBridgeUrl:d.printerBridgeUrl||''};
  for(const [id,v] of Object.entries(values)){const field=sffGetPrinterField(id);if(field)field.value=v}
  if(!sffGetPrinterField('paper').value)sffGetPrinterField('paper').value='80mm';
  sffPrinterModeChanged();
@@ -2126,7 +2159,7 @@ function sffPrinterProfile(settings){
 }
 function sffPrinterForm(){
  const v=id=>sffGetPrinterField(id).value;
- const settings={...db.settings,paper:v('paper'),printerMode:v('printerMode'),printerBleProfile:v('printerBleProfile'),printerBleService:v('printerBleService').trim(),printerBleCharacteristic:v('printerBleCharacteristic').trim(),printerBleChunk:Number(v('printerBleChunk'))||20,printerDots:v('printerDots'),printerIP:v('printerIP').trim(),printerPort:Number(v('printerPort')),printerBridgeUrl:v('sffBridgeUrl').trim()};
+ const settings={...db.settings,paper:v('paper'),printerSpeed:v('printerSpeed')==='standard'?'standard':'fast',printerMode:v('printerMode'),printerBleProfile:v('printerBleProfile'),printerBleService:v('printerBleService').trim(),printerBleCharacteristic:v('printerBleCharacteristic').trim(),printerBleChunk:Number(v('printerBleChunk'))||20,printerDots:v('printerDots'),printerIP:v('printerIP').trim(),printerPort:Number(v('printerPort')),printerBridgeUrl:v('sffBridgeUrl').trim()};
  if(settings.printerMode==='bridge'){
   if(!settings.printerBridgeUrl)throw Error('أدخل عنوان Printer Bridge الفعلي.');
   const u=new URL(settings.printerBridgeUrl);
@@ -2205,7 +2238,7 @@ function sffTestPages(settings){
  return [{widthMm:width,heightMm:height,pxWidth:canvas.width,pxHeight:canvas.height,image:canvas.toDataURL('image/jpeg',.95)}];
 }
 function sffPrintPages(invoice,settings,isTest){
- return isTest?sffTestPages(settings):buildReceiptPages(invoice,receiptPaper(settings.paper));
+ return isTest?sffTestPages(settings):buildReceiptPages(invoice,receiptPaper(settings.paper),settings.printerSpeed!=='standard',settings);
 }
 function sffReceiptPrintName(invoice,isTest,settings){
  return 'SFF_BAKERY_'+(isTest?'TEST_PRINT':receiptSafeName(invoice.number))+'_'+receiptPaper(settings.paper)+'mm';
@@ -2217,15 +2250,15 @@ function sffSystemPrintPages(pages,title){
  w.document.close();
 }
 function sffOpenPhonePrint(invoice,settings,isTest){
- const pages=sffPrintPages(invoice,settings,isTest),name=sffReceiptPrintName(invoice,isTest,settings);
+ const pages=sffPrintPages(invoice,settings,isTest),name=sffReceiptPrintName(invoice,isTest,settings),fast=settings.printerSpeed!=='standard';
  sffPrintShareState={pages,name,blob:receiptPdfBytes(pages)};
  modal.innerHTML=`<div class="card receipt-pdf-dialog" style="position:fixed;inset:4% 3%;z-index:50;max-width:580px;margin:auto;overflow:auto">
-  <div class="section-heading"><h3>🖨️ ${isTest?'Test Print':'طباعة الفاتورة'}</h3><button class="light" onclick="closeModal()">✕</button></div>
+  <div class="section-heading"><h3>🖨️ ${isTest?'Test Print':fast?'Fast Print':'طباعة الفاتورة'}</h3><button class="light" onclick="closeModal()">✕</button></div>
   <p class="import-note">شغّل واقرن الطابعة في إعدادات الهاتف، ثم اختر تطبيق طابعتك من قائمة المشاركة. إذا لم يظهر التطبيق، نزّل PDF وافتحه داخله.</p>
   <div class="receipt-pdf-preview">${pages.map(p=>`<img alt="معاينة الطباعة" src="${p.image}" style="width:${p.widthMm===58?'76%':'100%'};max-width:${p.widthMm*5}px;display:block;margin:0 auto 8px;height:auto">`).join('')}</div>
   <div class="actions">
-   <button class="primary" onclick="sffSharePrintFile('pdf')">📲 إرسال PDF لتطبيق الطابعة</button>
-   <button class="light" onclick="sffSharePrintFile('image')">📷 إرسال صورة للطابعة</button>
+   ${fast&&pages.length===1?`<button class="primary" onclick="sffSharePrintFile('image')">⚡ Fast Print — إرسال صورة واحدة</button><button class="light" onclick="sffSharePrintFile('pdf')">📲 إرسال PDF لتطبيق الطابعة</button>`:`<button class="primary" onclick="sffSharePrintFile('pdf')">📲 إرسال PDF لتطبيق الطابعة</button><button class="light" onclick="sffSharePrintFile('image')">📷 إرسال ${pages.length>1?'الصور':'صورة'} للطابعة</button>`}
+   ${pages.length>1?`<small class="muted">الفاتورة طويلة جداً؛ يفضّل إرسال PDF لضمان وصول كل الصفحات.</small>`:''}
    <button class="dark" onclick="sffDownloadPrintPDF()">↓ تنزيل PDF</button>
    <button class="light" onclick="sffPrintPhoneSystem()">🖨️ نافذة طباعة النظام</button>
   </div><p id="sffPrintShareStatus" class="muted" role="status">اختر طريقة الإرسال.</p>
@@ -2320,10 +2353,11 @@ async function sffSendBridge(invoice,isTest,settings,bytes){
 async function sffDispatchPrint(invoice,settings,isTest){
  if(sffPrinterBusy){alert('انتظر انتهاء إرسال أمر الطباعة الحالي.');return}
  const mode=settings.printerMode||'system';
+ let wakeLock=null;
  try{
   if(mode==='system'){
    if(isTest)sffSystemPrintPages(sffTestPages(settings),'SFF BAKERY – TEST PRINT');
-   else printInvoiceSystem(invoice,receiptPaper(settings.paper));
+   else printInvoiceSystem(invoice,receiptPaper(settings.paper),settings.printerSpeed!=='standard');
    return;
   }
   if(mode==='phone'){sffOpenPhonePrint(invoice,settings,isTest);return}
@@ -2331,11 +2365,13 @@ async function sffDispatchPrint(invoice,settings,isTest){
   sffPrinterMessage('جاري تجهيز أمر الطباعة...');
   let writer=null;
   if(mode==='ble')writer=await sffGetBleWriter(settings);
+  try{if(navigator.wakeLock?.request)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
   const bytes=await sffRasterCommands(sffPrintPages(invoice,settings,isTest),settings);
   if(mode==='ble'){
    const chunk=[20,100,180].includes(Number(settings.printerBleChunk))?Number(settings.printerBleChunk):20;
    const without=writer.properties.writeWithoutResponse;
    for(let i=0;i<bytes.length;i+=chunk){
+    if(i%(chunk*100)===0)sffPrinterMessage('جاري إرسال الفاتورة... '+Math.floor(i/bytes.length*100)+'%');
     if(!sffBleDevice?.gatt?.connected)throw Error('انقطع اتصال Bluetooth أثناء الإرسال.');
     const data=bytes.subarray(i,i+chunk);
     if(without&&typeof writer.writeValueWithoutResponse==='function')await writer.writeValueWithoutResponse(data);
@@ -2352,7 +2388,7 @@ async function sffDispatchPrint(invoice,settings,isTest){
   if(mode==='bridge'&&e instanceof TypeError)msg+=' — تحقق من تشغيل Bridge وعنوانه والشبكة والسماح بـ CORS/الاتصال المحلي.';
   if(mode==='ble')msg+=' اختر تطبيق طباعة الهاتف إن كانت الطابعة Bluetooth Classic أو غير متوافقة.';
   sffPrinterMessage(msg,true);alert(msg);
- }finally{sffSetPrinterBusy(false)}
+ }finally{if(wakeLock)try{await wakeLock.release()}catch(e){}sffSetPrinterBusy(false)}
 }
 function testPrinter(){
  try{
@@ -2670,7 +2706,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v34",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v35",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
