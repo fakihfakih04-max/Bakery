@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V35 Fast Print</title>
+<title>SFF BAKERY | V36</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -324,6 +324,18 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 .vat-option input[type=checkbox]{appearance:auto;accent-color:#0f8179;width:22px;height:22px;min-height:0;margin:0}
 .vat-option small{font-size:11px}.vat-lines{border-bottom:1px solid var(--line);padding:3px 0 8px}.vat-lines .row{margin:7px 0;font-size:13px}.vat-lines .vat-value{text-align:left}.vat-lines small{display:block;color:var(--muted)}
 @media(max-width:600px){.vat-option{gap:6px}.vat-option small{width:100%}}
+
+.statement-modal{position:fixed;inset:4% 3%;z-index:50;max-width:850px;margin:auto;overflow:auto;background:#fff}
+.statement-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.statement-summary .stat{min-width:0;padding:10px;overflow-wrap:anywhere}
+.statement-table-wrap{overflow:auto;margin:10px 0}
+.statement-table{min-width:540px;width:100%;border-collapse:collapse;font-size:12px}
+.statement-table th,.statement-table td{padding:8px 5px;border-bottom:1px solid #e0e6e8;vertical-align:top}
+.statement-table th{background:#e8f2f3;white-space:nowrap;color:#153c40}
+.statement-table td small{display:block;margin-top:2px;white-space:nowrap;color:#546670}
+.statement-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+.statement-print-controls{display:flex;gap:8px;flex-wrap:wrap}
+.statement-print-controls button{flex:1 1 130px}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 </head>
@@ -374,7 +386,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
     </label>
     <label>Category / الفئة<select id="saleCategoryFilter" onchange="renderSaleProducts()"><option value="">كل الفئات</option></select></label>
     <div id="saleProducts" class="sale-scroll" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px"></div>
-    <div class="muted" style="margin-top:8px">اختر المنتج من القائمة أو امسح الباركود لإضافته إلى الفاتورة.</div>
+    <div class="actions" style="margin-top:8px"><button type="button" class="light" onclick="openProductForm()">＋ تعريف صنف جديد</button></div>
   </div>
   <div class="card" id="saleCartPanel">
     <div class="section-heading"><h3>محتويات الفاتورة</h3><button class="light" onclick="clearCart()">🗑️ تفريغ</button></div>
@@ -388,7 +400,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
     </div>
     <div class="row" style="margin-top:12px"><span id="cartGrossLabel" class="total">الإجمالي</span><span class="total"><span id="cartTotalLBP">0 ل.ل</span><br><small id="cartTotal">$0.00</small></span></div>
     <div class="actions" id="newSaleActions" style="margin-top:12px"><button class="primary" onclick="saveInvoice('cash')">💵 حفظ كاش</button><button class="dark" onclick="saveInvoice('credit')">📒 على الحساب</button></div>
-    <div id="editSaleActions" class="hidden" style="margin-top:12px"><label>طريقة الدفع<select id="editInvoicePayment"><option value="cash">كاش</option><option value="credit">على الحساب</option></select></label><div class="actions"><button type="button" class="primary" onclick="saveInvoice(document.getElementById('editInvoicePayment').value)">💾 حفظ التعديل</button><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء</button></div></div>
+    <div id="editSaleActions" class="hidden" style="margin-top:12px"><label>طريقة الدفع<select id="editInvoicePayment" onchange="storeSaleDraft()"><option value="cash">كاش</option><option value="credit">على الحساب</option></select></label><div class="actions"><button type="button" class="primary" onclick="saveInvoice(document.getElementById('editInvoicePayment').value)">💾 حفظ التعديل</button><button type="button" class="light" onclick="cancelInvoiceEdit()">إلغاء</button></div></div>
   </div>
   <div class="sale-dock" id="saleDock"><button type="button" class="primary" onclick="document.getElementById('saleCartPanel').scrollIntoView({behavior:'smooth',block:'start'})"><span id="saleDockLabel">🧾 الفاتورة</span><b id="saleDockCount">0</b><span id="saleDockTotal">0 ل.ل</span><span id="saleDockUSD">$0.00</span></button></div>
 </section>
@@ -416,7 +428,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
  <div id="categoryList"></div>
 </section>
 <section id="customers" class="hidden">
-  <div class="card"><h3>👥 الزبائن</h3>
+  <div class="card"><div class="section-heading"><h3>👥 الزبائن</h3><button class="primary" onclick="openStatementChooser()">Customer Statement</button></div>
     <div class="row"><input id="cSearch" placeholder="بحث عن زبون" oninput="renderCustomers()"><button class="primary" onclick="openCustomerForm()">＋ إضافة</button></div>
   </div><div id="customerList"></div>
 </section>
@@ -549,7 +561,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
  </div>
  <div class="card" id="printerSettingsCard">
   <h3>🖨️ إعدادات الطابعة</h3>
-  <button type="button" id="sffInstallButton" class="primary hidden" onclick="sffInstallApp()">📲 تثبيت SFF BAKERY على الهاتف</button>
   <label>حجم الورق<select id="paper"><option value="58mm">58mm</option><option value="80mm" selected>80mm</option></select></label>
   <label>سرعة الطباعة<select id="printerSpeed"><option value="fast" selected>⚡ Fast Print — سريع (Thermal)</option><option value="standard">Standard — التصميم العادي</option></select></label>
   <div class="import-note">السريع: وصل حراري مختصر، دقة رأس الطابعة، وحجم ملف أخف. عند المشاركة لتطبيق الهاتف جرّب الصورة أولاً إذا كانت الفاتورة صورة واحدة. يبقى PDF العادي للمشاركة مع الزبون.</div>
@@ -615,7 +626,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V35 FAST PRINT</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V36</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -691,6 +702,43 @@ if(!bootstrapWarning){
 // A conflict never silently replaces the device database.
 let cart=[];
 let invoiceEditSession=null;
+const SALE_DRAFT_KEY='sff_bakery_sale_draft_v1';
+let saleDraftReady=false,saleDraftToken=bakeryId(),savedDraftWarning=false;
+function storeSaleDraft(){
+ if(!saleDraftReady)return;
+ try{
+  if(!cart.length&&!invoiceEditSession){localStorage.removeItem(SALE_DRAFT_KEY);return}
+  const draft=captureSaleDraft();
+  localStorage.setItem(SALE_DRAFT_KEY,JSON.stringify({dataset:db.portableMeta?.id,token:saleDraftToken,draft,editor:invoiceEditSession,payment:document.getElementById('editInvoicePayment')?.value||'cash'}));
+ }catch(e){if(!savedDraftWarning){savedDraftWarning=true;console.warn('Cannot save draft',e);saleFeedback('لم يتم حفظ مسودة الفاتورة على الجهاز. لا تسكّر الصفحة قبل حفظها.',true)}}
+}
+function validSaleDraft(d){
+ return d&&Array.isArray(d.cart)&&d.cart.every(i=>i&&Number.isSafeInteger(Number(i.productId))&&Number.isFinite(Number(i.qty))&&Number(i.qty)>0&&Number.isFinite(Number(i.price))&&Number(i.price)>=0);
+}
+function restoreSavedSaleDraft(){
+ try{
+  const raw=localStorage.getItem(SALE_DRAFT_KEY);if(!raw)return;
+  const data=JSON.parse(raw);
+  if(data.dataset!==db.portableMeta?.id||!validSaleDraft(data.draft)||db.invoices.some(i=>i.saleDraftToken&&i.saleDraftToken===data.token)){localStorage.removeItem(SALE_DRAFT_KEY);return}
+  let d=data.draft;
+  if(data.editor){
+   const original=db.invoices.find(i=>i.id===data.editor.original?.id);
+   if(original&&JSON.stringify(original)===JSON.stringify(data.editor.original)&&validSaleDraft(data.editor.draft))invoiceEditSession=data.editor;
+   else d=validSaleDraft(data.editor.draft)?data.editor.draft:{cart:[],customer:'',vatIncluded:false};
+  }
+  cart=d.cart.map(i=>({...i,qty:Number(i.qty),price:Number(i.price)}));
+  saleDraftToken=typeof data.token==='string'?data.token:bakeryId();
+  fillCustomers();
+  const el=id=>document.getElementById(id);
+  if(db.customers.some(c=>String(c.id)===d.customer))el('saleCustomer').value=d.customer;
+  el('saleSearch').value=d.search||'';el('saleCategoryFilter').value=d.category||'';el('barcodeInput').value=d.barcode||'';
+  setSaleVatEnabled(d.vatIncluded===true);
+  if(invoiceEditSession)el('editInvoicePayment').value=data.payment==='credit'?'credit':'cash';
+  syncInvoiceEditUI();
+ }catch(e){console.warn('Draft recovery failed',e)}
+}
+function forgetSaleDraft(){try{localStorage.removeItem(SALE_DRAFT_KEY)}catch(e){}saleDraftToken=bakeryId()}
+
 let customerPriceEditor=null;
 function commitBakeryData(next){
  const current=next.portableMeta||db.portableMeta||{id:bakeryId(),revision:0};
@@ -821,7 +869,9 @@ function renderRoute(){
 }
 function callCustomer(phone){ location.href='tel:'+phone.replace(/[^0-9+]/g,''); }
 function newCustomerOrder(customerId){
+  if(invoiceEditSession){alert('احفظ أو ألغِ تعديل الفاتورة الحالية أولاً.');show('sale');return;}
   if(!startNewSale())return;
+  if(cart.length&&String(saleCustomer.value)!==String(customerId)&&!confirm('هناك كارت مفتوح. هل تريد تغيير الزبون وتطبيق أسعار الزبون الجديد على الأصناف الموجودة؟'))return;
   setTimeout(()=>{if(saleCustomer){const changed=String(saleCustomer.value)!==String(customerId);saleCustomer.value=String(customerId);if(changed)changeSaleCustomer();else renderSaleProducts()}},0);
 }
 function toggleNav(force){
@@ -831,10 +881,8 @@ function toggleNav(force){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!document.getElementById('scannerOverlay').classList.contains('hidden'))closeScanner();else if(!modal.classList.contains('hidden'))closeModal();else toggleNav(false)}});
 function show(id,btn){
- if(invoiceEditSession&&id!=='sale'){
-  if(!confirm('إلغاء تعديل الفاتورة الحالية؟ التعديلات غير المحفوظة لن تُطبّق.'))return false;
-  restoreInvoiceEditDraft();
- }
+ // Navigating away never cancels the open sale or edit.
+ storeSaleDraft();
  document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));
  document.getElementById(id).classList.remove('hidden');
  document.querySelectorAll('.tabs button[data-page]').forEach(x=>{const active=x.dataset.page===id;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
@@ -899,7 +947,7 @@ function applySaleCustomerPrices(ask=false){
  if(cart.length)saleFeedback('✓ تم تطبيق أسعار '+c.name+' على الكارت.');
  return true;
 }
-function changeSaleCustomer(){return applySaleCustomerPrices(false)}
+function changeSaleCustomer(){const ok=applySaleCustomerPrices(false);storeSaleDraft();return ok}
 function renderSaleProducts(){
   const q=normalizeBarcode(document.getElementById('saleSearch')?.value||'').toLowerCase(),filter=document.getElementById('saleCategoryFilter')?.value||'';
   const c=selectedSaleCustomer();renderSalePriceListInfo();
@@ -915,7 +963,7 @@ function saleFeedback(message,error=false){
 function normalizeBarcode(raw){
  return String(raw??'').normalize('NFKC').replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim();
 }
-function addProductById(id){
+function addProductById(id,selectQuantity=true){
  const p=db.products.find(x=>x.id===id);
  if(!p)return false;
  const item=cart.find(x=>String(x.productId)===String(p.id));
@@ -925,7 +973,8 @@ function addProductById(id){
   cart.push(old?{...old,qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,code:p.code||'',price:customerPrice(selectedSaleCustomer(),p),qty:1});
  }
  renderCart();
- const qty=cart.find(x=>String(x.productId)===String(p.id)).qty;
+ const index=cart.findIndex(x=>String(x.productId)===String(p.id)),qty=cart[index].qty;
+ if(selectQuantity)focusCartQuantity(index);
  saleFeedback('✓ '+p.name+' — الكمية: '+qty+' | أضيف إلى الفاتورة');
  try{navigator.vibrate?.(35)}catch(_){}
  return true;
@@ -958,7 +1007,7 @@ function processSaleScan(raw){
   saleFeedback(message,true);scanBeep(false);return {ok:false,message};
  }
  // The same product ID always merges into its existing cart line, independent of barcode format.
- if(!addProductById(p.id))return {ok:false,message:'المنتج غير متاح.'};
+ if(!addProductById(p.id,false))return {ok:false,message:'المنتج غير متاح.'};
  const quantity=cart.find(item=>String(item.productId)===String(p.id)).qty;
  scanBeep(true);
  return {ok:true,message:'✓ '+p.name+' — الكمية في الفاتورة: '+quantity};
@@ -1017,6 +1066,13 @@ function renderCartTotals(){
  document.getElementById('saleDockTotal').textContent=moneyLBP(usdToLBP(cartUSD));
  document.getElementById('saleDockUSD').textContent=money(cartUSD);
  if(typeof renderScannerCart==='function')renderScannerCart();
+ storeSaleDraft();
+}
+function focusCartQuantity(index){
+ const field=document.getElementById('cartQty'+index);if(!field)return;
+ try{field.focus({preventScroll:true})}catch(e){field.focus()}
+ try{field.select();field.setSelectionRange(0,field.value.length)}catch(e){}
+ field.scrollIntoView?.({behavior:'auto',block:'center',inline:'nearest'});
 }
 function syncCartLine(index){
  const item=cart[index];if(!item)return;
@@ -1032,14 +1088,22 @@ function renderCart(){
  cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
  document.getElementById('cartPriceHint')?.classList.toggle('hidden',!cart.length);
  cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}${invoiceItemCode(x)?'<div class="muted barcode">Item Code: '+esc(invoiceItemCode(x))+'</div>':''}</td>
- <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="number" inputmode="decimal" min="0.000001" step="any" value="${esc(x.qty)}" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
+ <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="text" inputmode="decimal" autocomplete="off" value="${esc(x.qty)}" onfocus="this.select()" oninput="draftQuantityInput(${i},this.value)" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
  <td><div class="cart-price-editor"><label class="cart-price-field"><span>USD $</span><input id="cartPriceUSD${i}" aria-label="سعر الوحدة بالدولار ${esc(x.name)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(cartUnitUSD(x.price))}" onchange="setCartPrice(${i},'USD',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label>
  <label class="cart-price-field"><span>LBP ل.ل</span><input id="cartPriceLBP${i}" aria-label="سعر الوحدة بالليرة ${esc(x.name)}" type="number" inputmode="numeric" min="0" step="1" value="${esc(cartUnitLBP(x.price))}" onchange="setCartPrice(${i},'LBP',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label></div></td>
  <td><div class="cart-line-total"><b id="cartLineUSD${i}">${money(x.price*x.qty)}</b><small id="cartLineLBP${i}">${moneyLBP(usdToLBP(x.price*x.qty))}</small></div></td><td><button type="button" class="danger" aria-label="حذف الصنف" onclick="removeCartItem(${i})">حذف ×</button></td></tr>`).join('');
  renderCartTotals();
 }
+function draftQuantityInput(index,value){
+ const raw=normalizeBarcode(value).replace(/[٫,]/g,'.'),q=Number(raw);
+ if(!cart[index]||!raw||!Number.isFinite(q)||q<=0)return;
+ cart[index].qty=q;
+ const usd=document.getElementById('cartLineUSD'+index),lbp=document.getElementById('cartLineLBP'+index);
+ if(usd)usd.textContent=money(cart[index].price*q);if(lbp)lbp.textContent=moneyLBP(usdToLBP(cart[index].price*q));
+ renderCartTotals();
+}
 function setCartQuantity(index,value){
- const item=cart[index],q=Number(value);
+ const item=cart[index],raw=normalizeBarcode(value).replace(/[٫,]/g,"."),q=Number(raw);
  if(!item)return;
  if(!Number.isFinite(q)||q<=0){saleFeedback('أدخل كمية أكبر من صفر، أو اضغط حذف لإزالة الصنف.',true);syncCartLine(index);return}
  item.qty=q;syncCartLine(index);
@@ -1068,8 +1132,8 @@ function removeCartItem(index){
  saleFeedback('تم حذف '+item.name+' من الكارت.');
 }
 function clearCart(){
- if(invoiceEditSession&&cart.length&&!confirm('تفريغ جميع أصناف الفاتورة المعدلة؟'))return;
- cart=[];renderCart();document.getElementById('saleStatus').classList.add('hidden')
+ if(cart.length&&!confirm('تفريغ جميع أصناف الفاتورة؟'))return;
+ cart=[];if(!invoiceEditSession)forgetSaleDraft();renderCart();document.getElementById('saleStatus').classList.add('hidden')
 }
 function saveInvoice(payment){
  if(invoiceEditSession)return saveEditedInvoice(invoiceEditSession.original.id,payment,cart,document.getElementById('saleCustomer').value);
@@ -1077,7 +1141,7 @@ function saveInvoice(payment){
  // Negative stock is permitted for bakery sales. Never silently clamp quantities to zero.
  for(const it of cart){if(!Number.isFinite(Number(it.qty))||Number(it.qty)<=0||!Number.isFinite(Number(it.price))||Number(it.price)<0)return alert('كمية أو سعر غير صحيح: '+it.name);}
  let cid=+saleCustomer.value, c=db.customers.find(x=>x.id===cid), total=cart.reduce((s,x)=>s+x.price*x.qty,0);
- let inv={id:Date.now(),number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0,items:cart.map(x=>({...x,code:invoiceItemCode(x)}))};
+ let inv={id:Date.now(),saleDraftToken:saleDraftToken,number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0,items:cart.map(x=>({...x,code:invoiceItemCode(x)}))};
  db.invoices.unshift(inv);
  cart.forEach(it=>{
    const p=db.products.find(p=>p.id===it.productId);
@@ -1087,7 +1151,7 @@ function saveInvoice(payment){
      db.stockMoves.unshift({id:Date.now()+Math.random(),date:new Date().toISOString(),productId:p.id,product:p.name,type:'out',amount:q,oldStock,newStock:p.stock,note:'بيع '+inv.number});
    }
  });
- if(payment==='credit'&&c)c.balance+=total;persist();cart=[];setSaleVatEnabled(false);renderCart();alert('تم حفظ الفاتورة '+inv.number);show('invoices');}
+ if(payment==='credit'&&c)c.balance+=total;persist();cart=[];forgetSaleDraft();setSaleVatEnabled(false);renderCart();alert('تم حفظ الفاتورة '+inv.number);show('invoices');}
 function categoryName(id){return (db.categories.find(c=>String(c.id)===String(id))||{}).name||''}
 function categoryKey(name){return String(name??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
 function nextCategoryId(list=db.categories){let id=Date.now();while(list.some(c=>String(c.id)===String(id)))id++;return id}
@@ -1254,7 +1318,7 @@ function editProduct(id){openProductForm(db.products.find(p=>p.id===id))}
 function deleteProduct(id){if(confirm('حذف المنتج؟')){db.products=db.products.filter(p=>p.id!==id);persist();renderProducts()}}
 function renderCustomers(){
  let q=(cSearch.value||'').toLowerCase();let arr=db.customers.filter(c=>c.name.toLowerCase().includes(q)||String(c.phone||'').includes(q));
- customerList.innerHTML=arr.map(c=>`<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div><div class="customer-price-label">Price List: ${db.products.filter(p=>hasCustomerPrice(c,p)).length} سعر خاص</div></div><span class="pill">الرصيد ${money(c.balance)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editCustomer(${c.id})">تعديل</button><button class="dark" onclick="openCustomerPriceList(${c.id})">Price List</button><button class="primary" onclick="customerStatement(${c.id})">كشف الحساب</button></div></div>`).join('');
+ customerList.innerHTML=arr.map(c=>`<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">${esc(c.phone||'بدون هاتف')}</div><div class="customer-price-label">Price List: ${db.products.filter(p=>hasCustomerPrice(c,p)).length} سعر خاص</div></div><span class="pill">الرصيد ${money(c.balance)}</span></div><div class="actions" style="margin-top:9px"><button class="light" onclick="editCustomer(${c.id})">تعديل</button><button class="dark" onclick="openCustomerPriceList(${c.id})">Price List</button><button class="primary" onclick="customerStatement(${c.id})">Customer Statement / كشف الحساب</button></div></div>`).join('');
 }
 function openCustomerForm(c=null){
  let x=c||{name:'',phone:'',balance:0};
@@ -1389,84 +1453,169 @@ function stockHistory(productId){
  </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
  modal.classList.remove('hidden');
 }
-function customerStatement(id){
- let c=db.customers.find(x=>x.id===id); if(!c)return;
+let statementState=null;
+function statementDay(value){
+ const d=new Date(value);if(Number.isNaN(d.getTime()))return '';
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function statementZero(n){return Math.abs(n)<1e-8?0:n}
+function getCustomerStatement(id,from='',to=''){
+ const c=db.customers.find(x=>String(x.id)===String(id));if(!c)return null;
+ if(from&&to&&from>to)throw Error('تاريخ البداية يجب أن يكون قبل تاريخ النهاية.');
  const rate=Number(db.settings.exchangeRate)||89500;
- const invoices=db.invoices.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
- const payments=db.payments.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
- const events=[
-   ...invoices.map(x=>({date:x.date,type:'invoice',number:x.number,amount:x.total})),
-   ...payments.map(x=>({date:x.date,type:'payment',number:'دفعة',amount:x.amountUSD}))
- ].sort((a,b)=>new Date(a.date)-new Date(b.date));
- let running=0;
- const rows=events.map(e=>{
-   if(e.type==='invoice') running+=e.amount; else running-=e.amount;
-   return `<tr><td>${new Date(e.date).toLocaleDateString('ar-LB')}</td><td>${e.type==='invoice'?'فاتورة '+e.number:'💵 دفعة'}</td><td>${e.type==='invoice'?moneyLBP(e.amount*rate):'-'}</td><td>${e.type==='payment'?moneyLBP(e.amount*rate):'-'}</td><td>${moneyLBP(Math.max(0,running)*rate)}</td></tr>`;
- }).join('');
- modal.innerHTML=`<div class="card" style="position:fixed;inset:4% 3%;z-index:50;max-width:900px;margin:auto;overflow:auto">
-   <div class="invoice-head">
-     <h2>${esc(db.settings.shop||'SFF BAKERY')}</h2>
-     <b>${esc(db.settings.seller||'بائع وتوزيع الخبز')}</b>
-     <p class="muted">كشف حساب زبون</p>
-   </div>
-   <div class="info" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-     <div class="box"><b>الزبون</b>${esc(c.name)}<br>${esc(c.phone||'')}</div>
-     <div class="box"><b>الرصيد الحالي</b><strong>${moneyLBP((c.balance||0)*rate)}</strong><br><small>${money(c.balance||0)}</small></div>
-   </div>
-   <div class="invoice-box">
-    <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
-    <tbody>${rows||'<tr><td colspan="5">لا توجد حركات.</td></tr>'}</tbody></table>
-   </div>
-   <div class="actions" style="margin-top:10px">
-     <button class="primary" onclick="openPaymentForm(${c.id})">💵 تسجيل دفعة</button>
-     <button class="dark" onclick="printCustomerStatement(${c.id})">🖨️ طباعة 80mm</button>
-     <button class="light" onclick="whatsappCustomerStatement(${c.id})">📲 WhatsApp</button>
-     <button class="light" onclick="closeModal()">إغلاق</button>
-   </div>
- </div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>`;
+ const all=[
+  ...db.invoices.filter(x=>String(x.customerId)===String(id)).map(x=>({id:x.id,date:x.date,label:x.number||'فاتورة',type:x.payment==='cash'?'cash':'credit',debit:Number(x.total)||0,credit:x.payment==='cash'?Number(x.total)||0:0})),
+  ...db.payments.filter(x=>String(x.customerId)===String(id)).map(x=>({id:x.id,date:x.date,label:x.note?'دفعة — '+x.note:'دفعة',type:'payment',debit:0,credit:Number(x.amountUSD)||0}))
+ ].sort((a,b)=>new Date(a.date)-new Date(b.date)||Number(a.id)-Number(b.id));
+ const base=statementZero((Number(c.balance)||0)-all.reduce((n,e)=>n+e.debit-e.credit,0));
+ const opening=statementZero(base+all.filter(e=>from&&statementDay(e.date)<from).reduce((n,e)=>n+e.debit-e.credit,0));
+ let balance=opening;
+ const rows=all.filter(e=>(!from||statementDay(e.date)>=from)&&(!to||statementDay(e.date)<=to)).map(e=>{balance=statementZero(balance+e.debit-e.credit);return {...e,balance}});
+ const debit=rows.reduce((n,e)=>n+e.debit,0),credit=rows.reduce((n,e)=>n+e.credit,0);
+ const cash=rows.filter(e=>e.type==='cash').reduce((n,e)=>n+e.debit,0),payments=rows.filter(e=>e.type==='payment').reduce((n,e)=>n+e.credit,0);
+ return {c,rate,from,to,opening,closing:statementZero(balance),current:Number(c.balance)||0,debit,credit,cash,payments,base,rows};
+}
+function statementLabel(e){return e.type==='cash'?'كاش':e.type==='credit'?'على الحساب':'دفعة'}
+function statementMoney(n,rate){return '<b>'+moneyLBP(n*rate)+'</b><small>'+money(n)+'</small>'}
+function statementRange(d){return (d.from||'من البداية')+' — '+(d.to||'حتى اليوم')}
+function openStatementChooser(){
+ const options=db.customers.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ if(!options){alert('لا يوجد زبائن.');return}
+ modal.innerHTML='<div class="card statement-modal" style="max-height:240px"><h3>Customer Statement</h3><label>اختر الزبون<select id="statementCustomer">'+options+'</select></label><div class="actions"><button class="primary" onclick="customerStatement(Number(document.getElementById(\'statementCustomer\').value))">عرض كشف الحساب</button><button class="light" onclick="closeModal()">إلغاء</button></div></div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>';
  modal.classList.remove('hidden');
 }
-function statementText(id){
- const c=db.customers.find(x=>x.id===id);if(!c)return '';
- const rate=Number(db.settings.exchangeRate)||89500;
- const inv=db.invoices.filter(x=>x.customerId===id).reduce((s,x)=>s+x.total,0);
- const paid=db.payments.filter(x=>x.customerId===id).reduce((s,x)=>s+x.amountUSD,0);
- return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A📋 كشف حساب%0Aالزبون: ${c.name}%0Aإجمالي الفواتير: ${moneyLBP(inv*rate)} (${money(inv)})%0Aإجمالي الدفعات: ${moneyLBP(paid*rate)} (${money(paid)})%0Aالرصيد المتبقي: ${moneyLBP((c.balance||0)*rate)} (${money(c.balance||0)})%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1`;
+function customerStatement(id,from='',to=''){
+ let d;try{d=getCustomerStatement(id,from,to)}catch(e){alert(e.message);return}
+ if(!d)return;
+ statementState=d;
+ const c=d.c,amount=(n)=>statementMoney(n,d.rate);
+ const summary=(label,n)=>'<div class="stat"><span class="muted">'+label+'</span>'+amount(n)+'</div>';
+ const rows=d.rows.map(e=>'<tr><td>'+esc(statementDay(e.date)||'—')+'</td><td><b>'+esc(e.label)+'</b><small>'+statementLabel(e)+'</small></td><td class="statement-amount">'+(e.debit?amount(e.debit):'—')+'</td><td class="statement-amount">'+(e.credit?amount(e.credit):'—')+'</td><td class="statement-amount">'+amount(e.balance)+'</td></tr>').join('');
+ modal.innerHTML='<div class="card statement-modal" role="dialog" aria-modal="true"><div class="section-heading"><h3>Customer Statement · كشف الحساب</h3><button class="light" onclick="closeModal()">✕</button></div>'+
+ '<div><b>'+esc(c.name)+'</b><div class="muted">'+esc(c.phone||'')+'</div></div>'+
+ '<div class="row"><label>من تاريخ<input type="date" id="statementFrom" value="'+esc(from)+'"></label><label>إلى تاريخ<input type="date" id="statementTo" value="'+esc(to)+'"></label></div>'+
+ '<div class="actions"><button class="primary" onclick="applyStatementDates('+c.id+')">عرض الفترة</button><button class="light" onclick="customerStatement('+c.id+')">كل الحركات</button></div>'+
+ '<div class="statement-summary">'+summary('رصيد أول الفترة',d.opening)+summary('إجمالي الفواتير · Debit',d.debit)+summary('إجمالي التسديد · Credit',d.credit)+summary('رصيد آخر الفترة',d.closing)+'</div>'+
+ '<p class="muted">الكاش: '+money(d.cash)+' · الدفعات المسجلة: '+money(d.payments)+' · الرصيد الحالي: '+money(d.current)+'</p>'+
+ (Math.abs(d.base)>0.00001?'<p class="muted">رصيد سابق / فرق تسوية محفوظ: '+amount(d.base)+'. تم إدراجه لتطابق الحركة مع الرصيد المحفوظ.</p>':'')+
+ '<div class="statement-table-wrap"><table class="statement-table"><thead><tr><th>التاريخ</th><th>الحركة</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody><tr><td colspan="4">رصيد أول الفترة</td><td>'+amount(d.opening)+'</td></tr>'+
+ (rows||'<tr><td colspan="5">لا توجد حركات في الفترة.</td></tr>')+'<tr><td colspan="2"><b>الإجمالي</b></td><td>'+amount(d.debit)+'</td><td>'+amount(d.credit)+'</td><td>'+amount(d.closing)+'</td></tr></tbody></table></div>'+
+ '<p class="muted">الفواتير النقدية تظهر كمدين ودائن في الحركة نفسها ولا تزيد الدين. تحويل الليرة وفق سعر الصرف الحالي: '+d.rate.toLocaleString('en-US')+' ل.ل / $1.</p>'+
+ '<label>قياس ملف PDF<select id="statementPaper"><option value="210">A4</option><option value="80">80mm</option><option value="58">58mm</option></select></label>'+
+ '<div class="statement-print-controls"><button class="primary" onclick="downloadCustomerStatement('+c.id+')">↓ تنزيل PDF</button><button class="light" onclick="whatsappCustomerStatement('+c.id+')">📲 مشاركة PDF</button><button class="dark" onclick="printCustomerStatement('+c.id+')">🖨️ طباعة حرارية</button>'+
+ (c.id!==1?'<button class="light" onclick="openPaymentForm('+c.id+')">💵 تسجيل دفعة</button>':'')+'</div><p id="statementStatus" class="muted" role="status"></p></div><div style="position:fixed;inset:0;background:#0008;z-index:40" onclick="closeModal()"></div>';
+ modal.classList.remove('hidden');
 }
-function whatsappCustomerStatement(id){
- const c=db.customers.find(x=>x.id===id);if(!c)return;
- const phone=(c.phone||'').replace(/[^0-9]/g,'');
- if(!phone)return alert('أضف رقم WhatsApp للزبون أولاً.');
- window.open('https://wa.me/'+phone+'?text='+statementText(id),'_blank');
+function applyStatementDates(id){customerStatement(id,document.getElementById('statementFrom').value,document.getElementById('statementTo').value)}
+function activeStatement(id){
+ const current=statementState;
+ return current&&String(current.c.id)===String(id)?getCustomerStatement(id,current.from,current.to):getCustomerStatement(id);
+}
+function statementStatus(msg){const e=document.getElementById('statementStatus');if(e)e.textContent=msg}
+function statementText(id){
+ const d=activeStatement(id);if(!d)return '';
+ return [db.settings.shop,'Customer Statement / كشف الحساب',d.c.name,statementRange(d),'Opening: '+money(d.opening),...d.rows.map(e=>statementDay(e.date)+' | '+e.label+' | '+statementLabel(e)+' | '+money(e.debit)+' | '+money(e.credit)+' | '+money(e.balance)),'Debit: '+money(d.debit),'Credit: '+money(d.credit),'Closing: '+money(d.closing),'Rate: '+d.rate].join('\n');
+}
+function buildCustomerStatementPages(d,width=210){
+ const W=width===210?210:receiptPaper(width),wide=W===210,M=wide?10:3,body=W-2*M,scale=wide?6:(W===80?576:384)/W;
+ const measure=document.createElement('canvas').getContext('2d');
+ const max=wide?277:230,small=wide?3.4:W===80?3.2:2.65,normal=wide?4.0:W===80?4.0:3.0;
+ let page={ops:[],y:M},pages=[];
+ const add=(h,draw)=>{page.ops.push({y:page.y,draw});page.y+=h};
+ const rule=()=>add(2,(ctx,y)=>receiptRule(ctx,M,W-M,y+1,.22));
+ const centered=(value,size=normal,bold=false)=>{
+  const lines=receiptWrap(measure,value,body,size,bold),h=size+1.2;
+  add(lines.length*h+.5,(ctx,y)=>lines.forEach((l,i)=>receiptText(ctx,l,W/2,y+h*(i+.5),{size,bold,align:'center'})));
+ };
+ const labelValue=(label,value)=>{
+  const ls=receiptWrap(measure,label+': '+value,body,normal,true),h=normal+1.2;
+  add(ls.length*h+.5,(ctx,y)=>ls.forEach((l,i)=>receiptText(ctx,l,W-M,y+h*(i+.5),{size:normal,bold:true,align:'right'})));
+ };
+ const columns=wide?[body*.24,body*.22,body*.18,body*.18,body*.18]:[body/3,body/3,body/3];
+ function tableHead(){
+  const labels=wide?['التاريخ / الحركة','النوع','مدين','دائن','الرصيد']:['مدين','دائن','الرصيد'];
+  add(small+3,(ctx,y)=>{
+   ctx.fillStyle='#e9edef';ctx.fillRect(M,y,body,small+2.5);
+   let x=W-M;labels.forEach((v,i)=>{receiptText(ctx,v,x-columns[i]/2,y+(small+3)/2,{size:small,bold:true,align:'center',maxWidth:columns[i]-1});x-=columns[i]});
+  });
+ }
+ function header(first=true){
+  if(first){
+   centered(db.settings.shop||'SFF BAKERY',wide?6:W===80?5:4.3,true);
+   centered(db.settings.seller||'بائع وتوزيع الخبز',normal,true);
+   centered('Customer Statement / كشف الحساب',normal,true);
+   labelValue('الزبون',d.c.name);if(d.c.phone)labelValue('الهاتف',d.c.phone);
+   centered(statementRange(d),small,true);
+   centered('رصيد أول الفترة: '+moneyLBP(d.opening*d.rate)+' | '+money(d.opening),small,true);
+   if(Math.abs(d.base)>.00001)centered('رصيد سابق / فرق تسوية: '+money(d.base),small);
+  }else centered('كشف الحساب — متابعة',normal,true);
+  rule();tableHead();
+ }
+ function endPage(){pages.push({...page,height:wide?297:Math.max(55,Math.ceil(page.y+5))});page={ops:[],y:M}}
+ function row(e){
+  const first=statementDay(e.date)+' — '+e.label,type=statementLabel(e);
+  const lines=receiptWrap(measure,first,wide?columns[0]+columns[1]-3:body,small,true);
+  const lh=small+1.0,height=lines.length*lh+2+(wide?small*2+3:small*3+4);
+  if(page.y+height>max&&page.y>M+25){endPage();header(false)}
+  add(height,(ctx,y)=>{
+    let yy=y+1;
+    lines.forEach((l,i)=>receiptText(ctx,l,W-M,yy+lh*(i+.5),{size:small,bold:true,align:'right'}));
+    yy+=lines.length*lh;
+    const values=[e.debit,e.credit,e.balance];
+    if(wide)receiptText(ctx,type,W-M-columns[0]-columns[1]/2,yy+small,{size:small,bold:true,align:'center',maxWidth:columns[0]-2});
+    else receiptText(ctx,type,W-M,yy+small/2,{size:small,bold:true,align:'right',maxWidth:body});
+    let x=wide?M+columns.slice(2).reduce((a,b)=>a+b,0):W-M;
+    const nw=wide?columns.slice(2):columns;
+    const ny=wide?yy+small/2:yy+small*1.65+1;
+    values.forEach((v,i)=>{
+      const cx=x-nw[i]/2;
+      receiptText(ctx,moneyLBP(v*d.rate),cx,ny,{size:small,bold:true,align:'center',maxWidth:nw[i]-1.1});
+      receiptText(ctx,money(v),cx,ny+small+1,{size:small-.15,align:'center',dir:'ltr',maxWidth:nw[i]-1.1});
+      x-=nw[i];
+    });
+    receiptRule(ctx,M,W-M,y+height-.3,.15,'#777');
+  });
+ }
+ header();
+ for(const e of d.rows)row(e);
+ if(!d.rows.length)centered('لا توجد حركات في الفترة',small);
+ if(page.y+55>max&&page.y>M+25){endPage();centered('ملخص كشف الحساب',normal,true)}
+ rule();
+ labelValue('إجمالي المدين',moneyLBP(d.debit*d.rate)+' | '+money(d.debit));
+ labelValue('إجمالي الدائن',moneyLBP(d.credit*d.rate)+' | '+money(d.credit));
+ labelValue('رصيد آخر الفترة',moneyLBP(d.closing*d.rate)+' | '+money(d.closing));
+ centered('سعر الصرف: '+d.rate.toLocaleString('en-US')+' ل.ل / $1',small);
+ centered('الكاش مسدد فوراً · شكراً لتعاملكم معنا',small);endPage();
+ return pages.map((p,i)=>{
+  const canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(p.height*scale);
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,p.height);
+  p.ops.forEach(op=>op.draw(ctx,op.y));
+  if(pages.length>1)receiptText(ctx,(i+1)+' / '+pages.length,W/2,p.height-2.7,{size:small-.35,align:'center',dir:'ltr'});
+  const image=canvas.toDataURL('image/jpeg',.91);if(!image.startsWith('data:image/jpeg;base64,'))throw Error('تعذر تجهيز كشف الحساب.');
+  return {widthMm:W,heightMm:p.height,pxWidth:canvas.width,pxHeight:canvas.height,image};
+ });
+}
+function statementFile(id,width){
+ const d=activeStatement(id);if(!d)throw Error('الزبون غير موجود.');
+ const size=width||Number(document.getElementById('statementPaper')?.value)||210;
+ const pages=buildCustomerStatementPages(d,size),name='SFF_BAKERY_Statement_'+receiptSafeName(String(id))+'_'+(d.from||'ALL')+'_'+(d.to||'NOW')+'_'+(size===210?'A4':size+'mm');
+ return {pages,name,blob:receiptPdfBytes(pages)};
+}
+function downloadCustomerStatement(id){
+ try{const f=statementFile(id);sffPrintDownload(f.blob,f.name+'.pdf');statementStatus('تم تجهيز كشف الحساب للتنزيل.')}catch(e){statementStatus(e.message)}
+}
+async function whatsappCustomerStatement(id){
+ try{const f=statementFile(id),file=new File([f.blob],f.name+'.pdf',{type:'application/pdf'}),payload={files:[file]};
+  if(navigator.share&&navigator.canShare?.(payload)){await navigator.share(payload);statementStatus('اختر WhatsApp والزبون من قائمة المشاركة.')}
+  else{sffPrintDownload(f.blob,f.name+'.pdf');statementStatus('نزّل PDF وأرسله كمستند عبر WhatsApp.')}
+ }catch(e){statementStatus(e.name==='AbortError'?'تم إلغاء المشاركة.':e.message)}
 }
 function printCustomerStatement(id){
- const c=db.customers.find(x=>x.id===id);if(!c)return;
- const rate=Number(db.settings.exchangeRate)||89500;
- const invoices=db.invoices.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
- const payments=db.payments.filter(x=>x.customerId===id).sort((a,b)=>new Date(a.date)-new Date(b.date));
- const events=[...invoices.map(x=>({date:x.date,type:'invoice',number:x.number,amount:x.total})),...payments.map(x=>({date:x.date,type:'payment',number:'دفعة',amount:x.amountUSD}))].sort((a,b)=>new Date(a.date)-new Date(b.date));
- let running=0;
- const rows=events.map(e=>{
-  if(e.type==='invoice')running+=e.amount;else running-=e.amount;
-  return `<tr><td>${new Date(e.date).toLocaleDateString('ar-LB')}</td><td>${e.type==='invoice'?esc(e.number):'دفعة'}</td><td>${e.type==='invoice'?moneyLBP(e.amount*rate):''}</td><td>${e.type==='payment'?moneyLBP(e.amount*rate):''}</td><td>${moneyLBP(Math.max(0,running)*rate)}</td></tr>`;
- }).join('');
- let w=window.open('','_blank');if(!w)return alert('اسمح بالنوافذ المنبثقة.');
- w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>كشف حساب ${esc(c.name)}</title><style>
- @page{size:80mm auto;margin:0}body{font-family:Arial;width:80mm;margin:0}.r{padding:4mm}
- h2{text-align:center;margin:0 0 4px}.center{text-align:center}.line{border-top:1px dashed #222;margin:8px 0}
- .info{font-size:10px;line-height:1.6}.balance{text-align:center;font-size:15px;font-weight:bold;margin:7px 0}
- table{width:100%;border-collapse:collapse}th,td{font-size:8px;padding:5px 1px;border-bottom:1px dashed #aaa}
- .foot{text-align:center;font-size:9px;margin-top:10px}
- </style></head><body><div class="r"><h2>${esc(db.settings.shop||'SFF BAKERY')}</h2>
- <div class="center"><b>${esc(db.settings.seller||'بائع وتوزيع الخبز')}</b></div><div class="center">📋 كشف حساب</div>
- <div class="line"></div><div class="info"><b>الزبون:</b> ${esc(c.name)}<br>${c.phone?'هاتف: '+esc(c.phone):''}</div>
- <div class="balance">الرصيد: ${moneyLBP((c.balance||0)*rate)}<br><small>${money(c.balance||0)}</small></div>
- <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${rows||'<tr><td colspan="5">لا توجد حركات</td></tr>'}</tbody></table>
- <div class="center" style="margin-top:8px;font-size:8px">سعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1</div>
- <div class="line"></div><div class="foot">شكراً لتعاملكم معنا ❤️</div>
- </div><script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>`);
- w.document.close();
+ try{const f=statementFile(id,receiptPaper()),settings={...db.settings};
+  sffDispatchPrint(null,settings,false,{pages:f.pages,name:f.name,text:statementText(id)});
+ }catch(e){statementStatus(e.message)}
 }
+
 function renderInvoices(){
  let date=(document.getElementById('invoiceDate')?.value)||today();
  let q=(document.getElementById('invoiceSearch')?.value||'').trim().toLowerCase();
@@ -1553,13 +1702,7 @@ function restoreInvoiceEditDraft(){
  el('saleStatus').classList.add('hidden');
  syncInvoiceEditUI();renderCart();renderSaleProducts();
 }
-function startNewSale(){
- if(invoiceEditSession){
-  if(!confirm('إلغاء تعديل الفاتورة الحالية والرجوع إلى فاتورة جديدة؟'))return false;
-  restoreInvoiceEditDraft();
- }
- return show('sale');
-}
+function startNewSale(){return show('sale')}
 function cancelInvoiceEdit(){
  if(!invoiceEditSession)return;
  if(!confirm('إلغاء التعديل والاحتفاظ بالفاتورة الأصلية دون أي تغيير؟'))return;
@@ -2251,11 +2394,11 @@ function sffSystemPrintPages(pages,title){
  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:${width}mm auto;margin:0}*{box-sizing:border-box}html,body{margin:0;background:white;width:${width}mm}img{display:block;width:${width}mm;height:auto;break-inside:avoid;page-break-inside:avoid}</style></head><body>${pages.map(p=>'<img src="'+p.image+'">').join('')}<script>window.addEventListener('load',()=>{window.focus();window.print()})<\/script></body></html>`);
  w.document.close();
 }
-function sffOpenPhonePrint(invoice,settings,isTest){
- const pages=sffPrintPages(invoice,settings,isTest),name=sffReceiptPrintName(invoice,isTest,settings),fast=settings.printerSpeed!=='standard';
+function sffOpenPhonePrint(invoice,settings,isTest,prepared=null){
+ const pages=prepared?.pages||sffPrintPages(invoice,settings,isTest),name=prepared?.name||sffReceiptPrintName(invoice,isTest,settings),fast=settings.printerSpeed!=='standard';
  sffPrintShareState={pages,name,blob:receiptPdfBytes(pages)};
  modal.innerHTML=`<div class="card receipt-pdf-dialog" style="position:fixed;inset:4% 3%;z-index:50;max-width:580px;margin:auto;overflow:auto">
-  <div class="section-heading"><h3>🖨️ ${isTest?'Test Print':fast?'Fast Print':'طباعة الفاتورة'}</h3><button class="light" onclick="closeModal()">✕</button></div>
+  <div class="section-heading"><h3>🖨️ ${prepared?'كشف الحساب':isTest?'Test Print':fast?'Fast Print':'طباعة الفاتورة'}</h3><button class="light" onclick="closeModal()">✕</button></div>
   <p class="import-note">شغّل واقرن الطابعة في إعدادات الهاتف، ثم اختر تطبيق طابعتك من قائمة المشاركة. إذا لم يظهر التطبيق، نزّل PDF وافتحه داخله.</p>
   <div class="receipt-pdf-preview">${pages.map(p=>`<img alt="معاينة الطباعة" src="${p.image}" style="width:${p.widthMm===58?'76%':'100%'};max-width:${p.widthMm*5}px;display:block;margin:0 auto 8px;height:auto">`).join('')}</div>
   <div class="actions">
@@ -2340,35 +2483,36 @@ function sffBridgeText(invoice,isTest,settings){
  lines.push('TOTAL: '+moneyLBP(invoice.total*rate),'USD: '+money(invoice.total),invoice.payment==='cash'?'Cash':'Credit','');
  return lines.join('\n');
 }
-async function sffSendBridge(invoice,isTest,settings,bytes){
+async function sffSendBridge(invoice,isTest,settings,bytes,prepared=null){
  if(!settings.printerBridgeUrl)throw Error('أدخل عنوان Printer Bridge واحفظه أولاً.');
  const url=new URL(settings.printerBridgeUrl);
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('عنوان Printer Bridge غير صحيح.');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
  try{
-  const response=await fetch(url.href,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',signal:controller.signal,body:JSON.stringify({action:isTest?'test':'print',text:sffBridgeText(invoice,isTest,settings),encoding:'UTF-8',escposBase64:sffBase64(bytes),printerIP:settings.printerIP||'',printerPort:Number(settings.printerPort)||9100,paper:settings.paper})});
+  const response=await fetch(url.href,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',signal:controller.signal,body:JSON.stringify({action:isTest?'test':'print',text:prepared?.text??sffBridgeText(invoice,isTest,settings),encoding:'UTF-8',escposBase64:sffBase64(bytes),printerIP:settings.printerIP||'',printerPort:Number(settings.printerPort)||9100,paper:settings.paper})});
   if(!response.ok)throw Error('HTTP '+response.status);
   const type=response.headers.get('content-type')||'';
   if(type.includes('application/json')){const result=await response.json();if(result?.ok===false||result?.success===false||result?.error)throw Error(String(result.error||result.message||'رفض Bridge طلب الطباعة.'))}
  }finally{clearTimeout(timer)}
 }
-async function sffDispatchPrint(invoice,settings,isTest){
+async function sffDispatchPrint(invoice,settings,isTest,prepared=null){
  if(sffPrinterBusy){alert('انتظر انتهاء إرسال أمر الطباعة الحالي.');return}
  const mode=settings.printerMode||'system';
  let wakeLock=null;
  try{
   if(mode==='system'){
-   if(isTest)sffSystemPrintPages(sffTestPages(settings),'SFF BAKERY – TEST PRINT');
+   if(prepared)sffSystemPrintPages(prepared.pages,prepared.name);
+   else if(isTest)sffSystemPrintPages(sffTestPages(settings),'SFF BAKERY – TEST PRINT');
    else printInvoiceSystem(invoice,receiptPaper(settings.paper),settings.printerSpeed!=='standard');
    return;
   }
-  if(mode==='phone'){sffOpenPhonePrint(invoice,settings,isTest);return}
+  if(mode==='phone'){sffOpenPhonePrint(invoice,settings,isTest,prepared);return}
   sffSetPrinterBusy(true);
   sffPrinterMessage('جاري تجهيز أمر الطباعة...');
   let writer=null;
   if(mode==='ble')writer=await sffGetBleWriter(settings);
   try{if(navigator.wakeLock?.request)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
-  const bytes=await sffRasterCommands(sffPrintPages(invoice,settings,isTest),settings);
+  const bytes=await sffRasterCommands(prepared?.pages||sffPrintPages(invoice,settings,isTest),settings);
   if(mode==='ble'){
    const chunk=[20,100,180].includes(Number(settings.printerBleChunk))?Number(settings.printerBleChunk):20;
    const without=writer.properties.writeWithoutResponse;
@@ -2381,7 +2525,7 @@ async function sffDispatchPrint(invoice,settings,isTest){
     else await writer.writeValue(data);
     if(without)await new Promise(resolve=>setTimeout(resolve,8));
    }
-  }else if(mode==='bridge')await sffSendBridge(invoice,isTest,settings,bytes);
+  }else if(mode==='bridge')await sffSendBridge(invoice,isTest,settings,bytes,prepared);
   else throw Error('طريقة الطباعة غير معروفة.');
   const msg='تم إرسال أمر الطباعة. تحقق من الورقة على الطابعة.';
   sffPrinterMessage(msg);if(!isTest)alert(msg);
@@ -2695,7 +2839,8 @@ window.addEventListener('pagehide',stopCameraOnly);
 
 shopName.value=db.settings.shop;sellerName.value=db.settings.seller||'';shopPhone.value=db.settings.phone||'';shopAddress.value=db.settings.address||'';shopWhatsApp.value=db.settings.whatsapp||'';paper.value=db.settings.paper;exchangeRate.value=db.settings.exchangeRate||89500;printerIP.value=db.settings.printerIP||'';printerPort.value=db.settings.printerPort||9100;
 sffSyncPrinterSettings();
-updateCategoryFilters();updateStats();renderCart();
+updateCategoryFilters();fillCustomers();restoreSavedSaleDraft();saleDraftReady=true;updateStats();renderCart();
+window.addEventListener("pagehide",storeSaleDraft);
 </script>
 
 <!-- SIF v20 stable enhancements -->
@@ -2708,7 +2853,7 @@ updateCategoryFilters();updateStats();renderCart();
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v35",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v36",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -3175,7 +3320,7 @@ updateCategoryFilters();updateStats();renderCart();
    try{const r=await handleRecord();if(r&&r.dataset===db.portableMeta?.id)await activateRecord(r,false)}catch(e){}
  }
  function resetAfterLoad(){
-   closeScanner();closeModal();invoiceEditSession=null;cart=[];setSaleVatEnabled(false);syncInvoiceEditUI();renderCart();
+   closeScanner();closeModal();invoiceEditSession=null;cart=[];forgetSaleDraft();setSaleVatEnabled(false);syncInvoiceEditUI();renderCart();
    const fields={shopName:db.settings.shop,sellerName:db.settings.seller||'',shopPhone:db.settings.phone||'',shopAddress:db.settings.address||'',shopWhatsApp:db.settings.whatsapp||'',paper:db.settings.paper||'80mm',exchangeRate:db.settings.exchangeRate||89500,printerIP:db.settings.printerIP||'',printerPort:db.settings.printerPort||9100,sffBridgeUrl:db.settings.printerBridgeUrl||''};
    for(const [key,value] of Object.entries(fields)){if($(key))$(key).value=value}
    sffDisconnectPrinter();sffSyncPrinterSettings();
@@ -3236,21 +3381,6 @@ window.bakeryInstallApp=async function(){
 <script id="bakeryServiceWorkerRegistration">
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')) {
  navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(console.warn);
-}
-let sffInstallPrompt=null;
-window.addEventListener('beforeinstallprompt',event=>{
- event.preventDefault();sffInstallPrompt=event;
- const button=document.getElementById('sffInstallButton');if(button)button.classList.remove('hidden');
-});
-window.addEventListener('appinstalled',()=>{
- sffInstallPrompt=null;
- document.getElementById('sffInstallButton')?.classList.add('hidden');
-});
-async function sffInstallApp(){
- if(!sffInstallPrompt)return;
- const prompt=sffInstallPrompt;sffInstallPrompt=null;
- document.getElementById('sffInstallButton')?.classList.add('hidden');
- try{await prompt.prompt();await prompt.userChoice}catch(e){console.warn(e)}
 }
 </script>
 </body></html>
