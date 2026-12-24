@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V37</title>
+<title>SFF BAKERY | V38</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -398,7 +398,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <div class="card" id="saleCartPanel">
     <div class="section-heading"><h3>محتويات الفاتورة</h3><button class="light" onclick="clearCart()">🗑️ تفريغ</button></div>
     <div id="cartEmpty" class="muted">لم تتم إضافة منتجات بعد.</div>
-    <div id="cartPriceHint" class="muted hidden" style="margin:7px 0 11px">عدّل سعر الوحدة بالدولار أو الليرة. التعديل لهذه الفاتورة فقط.</div>
+    <div id="cartPriceHint" class="muted hidden" style="margin:7px 0 11px">سعر الوحدة بالليرة يُقرّب لأقرب 1,000 قبل ضرب الكمية. المقابل بالدولار يُحسب من الإجمالي الفعلي. تعديل السعر لهذه الفاتورة فقط.</div>
     <table id="cartTable" class="hidden"><thead><tr><th>Barcode</th><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead><tbody></tbody></table>
     <div class="vat-option"><label><input type="checkbox" id="saleVatIncluded" onchange="renderCartTotals()"> VAT 11% (TTC)</label><small>الضريبة مشمولة بالسعر، لا تُضاف إلى الإجمالي.</small></div>
     <div id="cartVatBreakdown" class="vat-lines hidden">
@@ -633,7 +633,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="inventory" onclick="show('inventory',this)"><span class="nav-icon">📦</span>المخزون</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V37</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V38</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -916,9 +916,9 @@ function updateStats(){
  document.getElementById('todayCash').textContent=money(cash);document.getElementById('todayCredit').textContent=money(total-cash);
  const hd=new Date().toLocaleDateString('ar-LB',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
  document.getElementById('topDate').textContent=hd;document.getElementById('homeDate').textContent=hd;
- document.getElementById('todaySalesLBP').textContent=moneyLBP(usdToLBP(total));
- document.getElementById('todayCashLBP').textContent=moneyLBP(usdToLBP(cash));
- document.getElementById('todayCreditLBP').textContent=moneyLBP(usdToLBP(total-cash));
+ document.getElementById('todaySalesLBP').textContent=moneyLBP(sumInvoiceLBP(a));
+ document.getElementById('todayCashLBP').textContent=moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment==='cash')));
+ document.getElementById('todayCreditLBP').textContent=moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment!=='cash')));
  const rh=document.getElementById('rateHome'); if(rh) rh.textContent=Number(db.settings.exchangeRate||89500).toLocaleString('en-US');
 }
 function fillCustomers(){
@@ -961,7 +961,7 @@ function renderSaleProducts(){
   const arr=db.products.filter(p=>matchesBrand(p,brand)&&matchesCategory(p,filter)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)||brandKey(p.brand).includes(q)));
   const box=document.getElementById('saleProducts');
   if(!box)return;
-  box.innerHTML=arr.map(p=>`<button type="button" class="light sale-product-tile" onclick="addProductById(${p.id})">${photoMarkup(p,'sale-photo')}<span class="sale-product-info"><b>${esc(p.name)}</b>${p.brand?`<span class="item-category">${esc(p.brand)}</span>`:''}<span class="muted">${money(customerPrice(c,p))} / ${esc(p.unit)}${hasCustomerPrice(c,p)?' · سعر خاص':''}</span><span class="muted barcode">${esc(p.barcode)}</span>${p.code?'<span class="muted">Code: '+esc(p.code)+'</span>':''}</span></button>`).join('') || '<div class="muted" style="grid-column:1/-1">لا يوجد منتج مطابق.</div>';
+  box.innerHTML=arr.map(p=>`<button type="button" class="light sale-product-tile" onclick="addProductById(${p.id})">${photoMarkup(p,'sale-photo')}<span class="sale-product-info"><b>${esc(p.name)}</b>${p.brand?`<span class="item-category">${esc(p.brand)}</span>`:''}<span class="muted">${moneyLBP(saleUnitLBP(customerPrice(c,p)))} / ${esc(p.unit)} · ${money(customerPrice(c,p))}${hasCustomerPrice(c,p)?' · سعر خاص':''}</span><span class="muted barcode">${esc(p.barcode)}</span>${p.code?'<span class="muted">Code: '+esc(p.code)+'</span>':''}</span></button>`).join('') || '<div class="muted" style="grid-column:1/-1">لا يوجد منتج مطابق.</div>';
 }
 function saleFeedback(message,error=false){
  const box=document.getElementById('saleStatus');
@@ -977,7 +977,7 @@ function addProductById(id,selectQuantity=true){
  if(item)item.qty=Number(item.qty)+1;
  else{
   const old=invoiceEditSession&&!invoiceEditSession.repriced&&String(invoiceEditSession.original.customerId)===String(selectedSaleCustomer()?.id)?invoiceEditSession.original.items.find(x=>String(x.productId)===String(p.id)):null;
-  cart.push(old?{...old,qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,code:p.code||'',price:customerPrice(selectedSaleCustomer(),p),qty:1});
+  cart.push(old?{...invoiceCartLine(old),qty:1}:{productId:p.id,name:p.name,barcode:p.barcode,code:p.code||'',price:customerPrice(selectedSaleCustomer(),p),qty:1});
  }
  renderCart();
  const index=cart.findIndex(x=>String(x.productId)===String(p.id)),qty=cart[index].qty;
@@ -1045,15 +1045,65 @@ barcodeField.addEventListener('input',()=>{
 function cartUnitUSD(price){
  const value=Number(price);return Number.isFinite(value)?String(Number(value.toFixed(6))):'';
 }
-function cartUnitLBP(price){return String(Math.round(usdToLBP(Number(price))))}
+const SALE_UNIT_ROUNDING_LBP=1000;
+function saleRate(value=Number(db.settings.exchangeRate)||89500){const n=Number(value);return Number.isFinite(n)&&n>0?n:89500}
+function isRoundedInvoice(invoice){return invoice?.unitRoundingLBP===SALE_UNIT_ROUNDING_LBP}
+function invoiceRate(invoice,fallback=Number(db.settings.exchangeRate)||89500){
+ const saved=Number(invoice?.exchangeRateAtSale);return isRoundedInvoice(invoice)&&Number.isFinite(saved)&&saved>0?saved:saleRate(fallback);
+}
+function cartPricingRate(){return invoiceEditSession?invoiceRate(invoiceEditSession.original):saleRate()}
+// Old saved invoices retain their original pricing rules even when edited.
+function cartRoundsUnits(){return !invoiceEditSession||isRoundedInvoice(invoiceEditSession.original)}
+function roundSaleUnitLBP(value){
+ const n=Number(value);if(!Number.isFinite(n)||n<0)return NaN;
+ // Correct harmless floating point drift at an exact 500-LBP midpoint.
+ const scaled=n/SALE_UNIT_ROUNDING_LBP;
+ return Math.round(scaled+Number.EPSILON*Math.max(1,Math.abs(scaled)))*SALE_UNIT_ROUNDING_LBP;
+}
+function saleUnitLBP(price,rate=cartPricingRate(),rounded=cartRoundsUnits()){
+ const raw=Number(price)*rate;return rounded?roundSaleUnitLBP(raw):raw;
+}
+function saleLineLBP(price,qty,rate=cartPricingRate(),rounded=cartRoundsUnits()){
+ const line=saleUnitLBP(price,rate,rounded)*Number(qty);
+ return rounded?Math.round(line):line;
+}
+function saleLineUSD(price,qty,rate=cartPricingRate(),rounded=cartRoundsUnits()){
+ return rounded?saleLineLBP(price,qty,rate,true)/rate:Number(price)*Number(qty);
+}
+function cartUnitLBP(price){return String(Math.round(saleUnitLBP(price)))}
+function salesBreakdown(lines,rate=cartPricingRate(),rounded=cartRoundsUnits()){
+ let totalLBP=0,totalUSD=0;const items=[];
+ for(const it of lines){
+  const price=Number(it.price),qty=Number(it.qty);
+  if(!Number.isFinite(price)||price<0||!Number.isFinite(qty)||qty<=0)return null;
+  const unitLBP=saleUnitLBP(price,rate,rounded),lineLBP=saleLineLBP(price,qty,rate,rounded);
+  if(!Number.isFinite(unitLBP)||!Number.isFinite(lineLBP)||(rounded&&(!Number.isSafeInteger(unitLBP)||!Number.isSafeInteger(lineLBP))))return null;
+  const item={...it,qty,price,code:invoiceItemCode(it)};
+  if(rounded){item.sourcePriceUSD=price;item.unitLBP=unitLBP;item.lineLBP=lineLBP;item.price=unitLBP/rate;}
+  totalLBP+=lineLBP;totalUSD+=saleLineUSD(price,qty,rate,rounded);items.push(item);
+ }
+ if(!Number.isFinite(totalUSD)||!Number.isFinite(totalLBP)||(rounded&&!Number.isSafeInteger(totalLBP)))return null;
+ // Reconcile once from the exact summed LBP; do not round USD to two decimals in storage.
+ return {items,totalLBP,total:rounded?totalLBP/rate:totalUSD,rate,rounded};
+}
+function savedSaleFields(parts){return parts.rounded?{unitRoundingLBP:SALE_UNIT_ROUNDING_LBP,exchangeRateAtSale:parts.rate,totalLBP:parts.totalLBP}:{};}
+function invoiceUnitPriceLBP(item,invoice,fallback){
+ const stored=item?.unitLBP;return isRoundedInvoice(invoice)&&typeof stored==='number'&&Number.isSafeInteger(stored)&&stored>=0?stored:Number(item.price)*invoiceRate(invoice,fallback);
+}
+function invoiceLineTotalLBP(item,invoice,fallback){
+ const stored=item?.lineLBP;return isRoundedInvoice(invoice)&&typeof stored==='number'&&Number.isSafeInteger(stored)&&stored>=0?stored:Number(item.qty)*invoiceUnitPriceLBP(item,invoice,fallback);
+}
+function invoiceCartLine(item){return {...item,code:invoiceItemCode(item),qty:Number(item.qty),price:Number(item.sourcePriceUSD??item.price)};}
+function sumInvoiceLBP(invoices){return invoices.reduce((sum,invoice)=>sum+invoiceLBPTotal(invoice),0)}
 function invoiceHasVat(invoice){return invoice?.vatIncluded===true}
-function vatBreakdown(total,included,rate=Number(db.settings.exchangeRate)||89500){
+function vatBreakdown(total,included,rate=Number(db.settings.exchangeRate)||89500,grossLBPOverride=null){
  const gross=Number(total)||0;
- const grossLBP=Math.round(gross*rate),grossCents=Math.round(gross*100);
+ const grossLBP=grossLBPOverride===null?Math.round(gross*rate):Math.round(grossLBPOverride),grossCents=Math.round(gross*100);
  const vatLBP=included?Math.round(grossLBP*11/111):0;
  const vatCents=included?Math.round(grossCents*11/111):0;
  return {grossLBP,netLBP:grossLBP-vatLBP,vatLBP,grossUSD:grossCents/100,netUSD:(grossCents-vatCents)/100,vatUSD:vatCents/100};
 }
+function invoiceVatBreakdown(invoice,included=invoiceHasVat(invoice),fallback=Number(db.settings.exchangeRate)||89500){return vatBreakdown(invoice.total,included,invoiceRate(invoice,fallback),invoiceLBPTotal(invoice,fallback))}
 function invoiceItemCode(item){
  if(item.code!==undefined&&item.code!==null)return String(item.code);
  // Older invoices before Item Code existed can display the current product's code when available.
@@ -1062,15 +1112,15 @@ function invoiceItemCode(item){
 function saleVatEnabled(){return document.getElementById('saleVatIncluded')?.checked===true}
 function setSaleVatEnabled(value){const e=document.getElementById('saleVatIncluded');if(e)e.checked=value===true}
 function renderCartTotals(){
- const cartUSD=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
+ const partsSale=salesBreakdown(cart),cartUSD=partsSale?.total??0,cartLBP=partsSale?.totalLBP??0;
  cartTotal.textContent=money(cartUSD);
- const ctl=document.getElementById('cartTotalLBP');if(ctl)ctl.textContent=moneyLBP(usdToLBP(cartUSD));
- const vat=saleVatEnabled(),parts=vatBreakdown(cartUSD,vat);
+ const ctl=document.getElementById('cartTotalLBP');if(ctl)ctl.textContent=moneyLBP(cartLBP);
+ const vat=saleVatEnabled(),parts=vatBreakdown(cartUSD,vat,cartPricingRate(),cartLBP);
  document.getElementById('cartVatBreakdown')?.classList.toggle('hidden',!vat);
  const vatLabels={cartGrossLabel:vat?'الإجمالي TTC':'الإجمالي',cartNetLBP:moneyLBP(parts.netLBP),cartNetUSD:money(parts.netUSD),cartVatLBP:moneyLBP(parts.vatLBP),cartVatUSD:money(parts.vatUSD)};
  for(const [id,value] of Object.entries(vatLabels)){const el=document.getElementById(id);if(el)el.textContent=value;}
  document.getElementById('saleDockCount').textContent=cart.reduce((n,x)=>n+Number(x.qty),0);
- document.getElementById('saleDockTotal').textContent=moneyLBP(usdToLBP(cartUSD));
+ document.getElementById('saleDockTotal').textContent=moneyLBP(cartLBP);
  document.getElementById('saleDockUSD').textContent=money(cartUSD);
  if(typeof renderScannerCart==='function')renderScannerCart();
  storeSaleDraft();
@@ -1087,18 +1137,18 @@ function syncCartLine(index){
  if(qty)qty.value=String(item.qty);
  if(usd)usd.value=cartUnitUSD(item.price);
  if(lbp)lbp.value=cartUnitLBP(item.price);
- if(totalUSD)totalUSD.textContent=money(item.price*item.qty);
- if(totalLBP)totalLBP.textContent=moneyLBP(usdToLBP(item.price*item.qty));
+ if(totalUSD)totalUSD.textContent=money(saleLineUSD(item.price,item.qty));
+ if(totalLBP)totalLBP.textContent=moneyLBP(saleLineLBP(item.price,item.qty));
  renderCartTotals();
 }
 function renderCart(){
  cartEmpty.classList.toggle('hidden',cart.length>0);cartTable.classList.toggle('hidden',!cart.length);
- document.getElementById('cartPriceHint')?.classList.toggle('hidden',!cart.length);
+ const priceHint=document.getElementById('cartPriceHint');if(priceHint){priceHint.classList.toggle('hidden',!cart.length);priceHint.textContent=cartRoundsUnits()?'سعر الوحدة بالليرة يُقرّب لأقرب 1,000 قبل ضرب الكمية. المقابل بالدولار يُحسب من الإجمالي الفعلي. تعديل السعر لهذه الفاتورة فقط.':'تعديل فاتورة قديمة: تُحفظ طريقة التسعير الأصلية دون تطبيق التقريب الجديد.';}
  cartTable.querySelector('tbody').innerHTML=cart.map((x,i)=>`<tr><td class="barcode">${esc(x.barcode)}</td><td>${esc(x.name)}${invoiceItemCode(x)?'<div class="muted barcode">Item Code: '+esc(invoiceItemCode(x))+'</div>':''}</td>
  <td><span class="cart-qty-label">الكمية</span><input id="cartQty${i}" class="cart-qty-input" style="width:70px" aria-label="كمية ${esc(x.name)}" type="text" inputmode="decimal" autocomplete="off" value="${esc(x.qty)}" onfocus="this.select()" oninput="draftQuantityInput(${i},this.value)" onchange="setCartQuantity(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></td>
  <td><div class="cart-price-editor"><label class="cart-price-field"><span>USD $</span><input id="cartPriceUSD${i}" aria-label="سعر الوحدة بالدولار ${esc(x.name)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(cartUnitUSD(x.price))}" onchange="setCartPrice(${i},'USD',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label>
  <label class="cart-price-field"><span>LBP ل.ل</span><input id="cartPriceLBP${i}" aria-label="سعر الوحدة بالليرة ${esc(x.name)}" type="number" inputmode="numeric" min="0" step="1" value="${esc(cartUnitLBP(x.price))}" onchange="setCartPrice(${i},'LBP',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></label></div></td>
- <td><div class="cart-line-total"><b id="cartLineUSD${i}">${money(x.price*x.qty)}</b><small id="cartLineLBP${i}">${moneyLBP(usdToLBP(x.price*x.qty))}</small></div></td><td><button type="button" class="danger" aria-label="حذف الصنف" onclick="removeCartItem(${i})">حذف ×</button></td></tr>`).join('');
+ <td><div class="cart-line-total"><b id="cartLineUSD${i}">${money(saleLineUSD(x.price,x.qty))}</b><small id="cartLineLBP${i}">${moneyLBP(saleLineLBP(x.price,x.qty))}</small></div></td><td><button type="button" class="danger" aria-label="حذف الصنف" onclick="removeCartItem(${i})">حذف ×</button></td></tr>`).join('');
  renderCartTotals();
 }
 function draftQuantityInput(index,value){
@@ -1106,7 +1156,7 @@ function draftQuantityInput(index,value){
  if(!cart[index]||!raw||!Number.isFinite(q)||q<=0)return;
  cart[index].qty=q;
  const usd=document.getElementById('cartLineUSD'+index),lbp=document.getElementById('cartLineLBP'+index);
- if(usd)usd.textContent=money(cart[index].price*q);if(lbp)lbp.textContent=moneyLBP(usdToLBP(cart[index].price*q));
+ if(usd)usd.textContent=money(saleLineUSD(cart[index].price,q));if(lbp)lbp.textContent=moneyLBP(saleLineLBP(cart[index].price,q));
  renderCartTotals();
 }
 function setCartQuantity(index,value){
@@ -1117,7 +1167,7 @@ function setCartQuantity(index,value){
 }
 function setCartPrice(index,currency,value){
  const item=cart[index];if(!item)return false;
- const raw=String(value??'').trim(),number=Number(raw),rate=Number(db.settings.exchangeRate)||89500;
+ const raw=String(value??'').trim(),number=Number(raw),rate=cartPricingRate();
  if(!raw||!Number.isFinite(number)||number<0||!['USD','LBP'].includes(currency)||!Number.isFinite(rate)||rate<=0||(currency==='LBP'&&!Number.isInteger(number))){
   saleFeedback('أدخل سعر وحدة صحيحاً، لا يقل عن صفر. سعر الليرة يجب أن يكون رقماً صحيحاً.',true);
   syncCartLine(index);return false;
@@ -1147,8 +1197,9 @@ function saveInvoice(payment){
  if(!cart.length)return alert('أضف منتجاً أولاً.');
  // Negative stock is permitted for bakery sales. Never silently clamp quantities to zero.
  for(const it of cart){if(!Number.isFinite(Number(it.qty))||Number(it.qty)<=0||!Number.isFinite(Number(it.price))||Number(it.price)<0)return alert('كمية أو سعر غير صحيح: '+it.name);}
- let cid=+saleCustomer.value, c=db.customers.find(x=>x.id===cid), total=cart.reduce((s,x)=>s+x.price*x.qty,0);
- let inv={id:Date.now(),saleDraftToken:saleDraftToken,number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0,items:cart.map(x=>({...x,code:invoiceItemCode(x)}))};
+ const amounts=salesBreakdown(cart,saleRate(),true);if(!amounts)return alert('الإجمالي غير صحيح. تحقق من السعر والكمية.');
+ let cid=+saleCustomer.value,c=db.customers.find(x=>x.id===cid),total=amounts.total;
+ let inv={id:Date.now(),saleDraftToken:saleDraftToken,number:'INV-'+String(db.invoices.length+1).padStart(5,'0'),date:new Date().toISOString(),customerId:cid,customer:c?.name||'',phone:c?.phone||'',payment,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0,items:amounts.items,...savedSaleFields(amounts)};
  db.invoices.unshift(inv);
  cart.forEach(it=>{
    const p=db.products.find(p=>p.id===it.productId);
@@ -1681,7 +1732,7 @@ function renderInvoices(){
  invoiceList.innerHTML=a.map(x=>`<div class="card">
    <div class="row"><div><b>${x.number}</b>
    <div class="muted">${esc(x.customer)} — ${new Date(x.date).toLocaleString('ar-LB')}</div>${invoiceHasVat(x)?'<small class="muted">VAT 11% · TTC</small>':''}</div>
-   <span class="pill">${moneyLBP(usdToLBP(x.total))}<br><small>${money(x.total)}</small></span></div>
+   <span class="pill">${moneyLBP(invoiceLBPTotal(x))}<br><small>${money(x.total)}</small></span></div>
    <div class="actions" style="margin-top:9px">
      <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
      <button class="light" onclick="printInvoice(${x.id})">🖨️ طباعة</button>
@@ -1696,7 +1747,9 @@ function moneyLBP(n){
 function usdToLBP(n){
   return Number(n||0)*(Number(db.settings.exchangeRate)||89500);
 }
-function invoiceLBPTotal(x){ return usdToLBP(x.total); }
+function invoiceLBPTotal(x,fallback=Number(db.settings.exchangeRate)||89500){
+ const stored=x?.totalLBP;return isRoundedInvoice(x)&&typeof stored==='number'&&Number.isSafeInteger(stored)&&stored>=0?stored:Number(x.total||0)*invoiceRate(x,fallback);
+}
 
 function deleteInvoice(id){
   const x=db.invoices.find(i=>i.id===id);
@@ -1736,7 +1789,7 @@ function syncInvoiceEditUI(){
  el('editSaleActions').classList.toggle('hidden',!editing);
  el('saleDockLabel').textContent=editing?'✏️ تعديل الفاتورة':'🧾 الفاتورة';
  el('invoiceEditNumber').textContent=editing?'تعديل الفاتورة '+edit.original.number:'';
- el('invoiceEditOriginalTotal').textContent=editing?'الإجمالي قبل التعديل: '+moneyLBP(usdToLBP(edit.original.total))+' · '+money(edit.original.total):'';
+ el('invoiceEditOriginalTotal').textContent=editing?'الإجمالي قبل التعديل: '+moneyLBP(invoiceLBPTotal(edit.original))+' · '+money(edit.original.total):'';
  if(!el('sale').classList.contains('hidden'))el('pageTitle').textContent=editing?'تعديل '+edit.original.number:'فاتورة جديدة';
 }
 function captureSaleDraft(){
@@ -1776,7 +1829,7 @@ function editInvoice(id){
  invoiceEditSession={original:JSON.parse(JSON.stringify(x)),origin,draft:captureSaleDraft()};
  clearTimeout(barcodeIdleTimer);barcodeIdleTimer=null;
  closeModal();closeScanner();
- cart=x.items.map(item=>({...item,code:invoiceItemCode(item),qty:Number(item.qty),price:Number(item.price)}));
+ cart=x.items.map(invoiceCartLine);
  setSaleVatEnabled(invoiceHasVat(x));
  const el=id=>document.getElementById(id);
  el('saleSearch').value='';restoreSaleFilters('','');el('barcodeInput').value='';
@@ -1812,10 +1865,11 @@ function saveEditedInvoice(id,payment,newCart,customerValue){
  const oldQty=new Map(),newQty=new Map();
  for(const item of original.items){const k=String(item.productId);oldQty.set(k,(oldQty.get(k)||0)+Number(item.qty||0));}
  for(const item of newItems){const k=String(item.productId);newQty.set(k,(newQty.get(k)||0)+Number(item.qty));}
- const total=newItems.reduce((sum,item)=>sum+Number(item.price)*Number(item.qty),0);
- if(!Number.isFinite(total)){alert('الإجمالي غير صحيح.');return false;}
+ const amounts=salesBreakdown(newItems,invoiceRate(original),isRoundedInvoice(original));
+ if(!amounts){alert('الإجمالي غير صحيح.');return false;}
+ const total=amounts.total;
  // Keep the same invoice ID, number and date. This is an update, not a second sale.
- const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:newItems,total,vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0};
+ const updated={...original,customerId,customer:selected.name,phone:selected.phone||'',payment,items:amounts.items,total,...savedSaleFields(amounts),vatIncluded:saleVatEnabled(),vatRate:saleVatEnabled()?11:0};
  const balanceDelta=new Map();
  if(original.payment==='credit')balanceDelta.set(String(original.customerId),-Number(original.total||0));
  if(payment==='credit'){
@@ -1856,10 +1910,10 @@ function renderOrders(){
         <span class="pill">${delivered?'✅ تم التسليم':'⏳ قيد التوزيع'}</span>
       </div>
       <div class="invoice-box" style="margin-top:9px">
-        ${x.items.map(i=>`<div class="row" style="padding:4px 0"><span>${esc(i.name)}${invoiceItemCode(i)?'<small class="muted barcode" style="display:block">Item Code: '+esc(invoiceItemCode(i))+'</small>':''}</span><b>${i.qty}</b><span>${moneyLBP(usdToLBP(i.qty*i.price))}</span></div>`).join('')}
+        ${x.items.map(i=>`<div class="row" style="padding:4px 0"><span>${esc(i.name)}${invoiceItemCode(i)?'<small class="muted barcode" style="display:block">Item Code: '+esc(invoiceItemCode(i))+'</small>':''}</span><b>${i.qty}</b><span>${moneyLBP(invoiceLineTotalLBP(i,x))}</span></div>`).join('')}
         <div class="line"></div>
-        ${invoiceHasVat(x)?`<div class="row"><span>الصافي HT</span><b>${moneyLBP(vatBreakdown(x.total,true).netLBP)}</b></div><div class="row"><span>VAT 11%</span><b>${moneyLBP(vatBreakdown(x.total,true).vatLBP)}</b></div>`:''}
-        <div class="row"><b>${invoiceHasVat(x)?'الإجمالي TTC':'الإجمالي'}</b><b>${moneyLBP(usdToLBP(x.total))}</b></div>
+        ${invoiceHasVat(x)?`<div class="row"><span>الصافي HT</span><b>${moneyLBP(invoiceVatBreakdown(x,true).netLBP)}</b></div><div class="row"><span>VAT 11%</span><b>${moneyLBP(invoiceVatBreakdown(x,true).vatLBP)}</b></div>`:''}
+        <div class="row"><b>${invoiceHasVat(x)?'الإجمالي TTC':'الإجمالي'}</b><b>${moneyLBP(invoiceLBPTotal(x))}</b></div>
       </div>
       <div class="actions" style="margin-top:9px">
         <button class="light" onclick="editInvoice(${x.id})">✏️ تعديل</button>
@@ -1881,21 +1935,21 @@ function renderDailyReport(){
  const total=a.reduce((s,x)=>s+x.total,0);
  const cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0);
  const credit=total-cash;
- repTotalLBP.textContent=moneyLBP(total*rate); repTotalUSD.textContent=money(total);
- repCashLBP.textContent=moneyLBP(cash*rate); repCashUSD.textContent=money(cash);
- repCreditLBP.textContent=moneyLBP(credit*rate); repCreditUSD.textContent=money(credit);
+ repTotalLBP.textContent=moneyLBP(sumInvoiceLBP(a)); repTotalUSD.textContent=money(total);
+ repCashLBP.textContent=moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment==='cash'))); repCashUSD.textContent=money(cash);
+ repCreditLBP.textContent=moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment!=='cash'))); repCreditUSD.textContent=money(credit);
  repInvoices.textContent=a.length;
 
  const products={};
  a.forEach(inv=>inv.items.forEach(it=>{
-   if(!products[it.productId])products[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0};
+   if(!products[it.productId])products[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0,lbp:0};
    products[it.productId].qty+=Number(it.qty||0);
-   products[it.productId].total+=Number(it.qty||0)*Number(it.price||0);
+   products[it.productId].total+=Number(it.qty||0)*Number(it.price||0);products[it.productId].lbp+=invoiceLineTotalLBP(it,inv);
  }));
  repProducts.innerHTML=Object.values(products).sort((a,b)=>b.qty-a.qty).map(p=>
    `<div class="row" style="padding:9px 0;border-bottom:1px solid #edf1f1">
      <div><b>${esc(p.name)}</b><div class="muted barcode">${esc(p.barcode)}</div></div>
-     <span class="pill">${p.qty} × ${moneyLBP(p.total*rate)}</span>
+     <span class="pill">${p.qty} × ${moneyLBP(p.lbp)}</span>
    </div>`).join('')||'<div class="muted">لا توجد مبيعات بهذا التاريخ.</div>';
 
  const d=document.getElementById('reportDate')?.value||today();
@@ -1909,7 +1963,7 @@ function dailyReportText(){
  const total=a.reduce((s,x)=>s+x.total,0);
  const cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0);
  const credit=total-cash;
- return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A📊 تقرير المبيعات%0Aالتاريخ: ${(document.getElementById('reportDate')?.value||today())}%0Aعدد الفواتير: ${a.length}%0Aإجمالي المبيعات: ${moneyLBP(total*rate)} (${money(total)})%0Aكاش: ${moneyLBP(cash*rate)} (${money(cash)})%0Aعلى الحساب: ${moneyLBP(credit*rate)} (${money(credit)})%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1`;
+ return `${db.settings.shop}%0A${db.settings.seller||'بائع وتوزيع الخبز'}%0A📊 تقرير المبيعات%0Aالتاريخ: ${(document.getElementById('reportDate')?.value||today())}%0Aعدد الفواتير: ${a.length}%0Aإجمالي المبيعات: ${moneyLBP(sumInvoiceLBP(a))} (${money(total)})%0Aكاش: ${moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment==='cash')))} (${money(cash)})%0Aعلى الحساب: ${moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment!=='cash')))} (${money(credit)})%0Aسعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1`;
 }
 function whatsappDailyReport(){
  const phone=(db.settings.whatsapp||db.settings.phone||'').replace(/[^0-9]/g,'');
@@ -1920,10 +1974,10 @@ function printDailyReport(){
  const a=reportForDate(),rate=Number(db.settings.exchangeRate)||89500;
  const total=a.reduce((s,x)=>s+x.total,0),cash=a.filter(x=>x.payment==='cash').reduce((s,x)=>s+x.total,0),credit=total-cash;
  let productMap={};a.forEach(inv=>inv.items.forEach(it=>{
-   if(!productMap[it.productId])productMap[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0};
-   productMap[it.productId].qty+=Number(it.qty||0);productMap[it.productId].total+=Number(it.qty||0)*Number(it.price||0);
+   if(!productMap[it.productId])productMap[it.productId]={name:it.name,barcode:it.barcode,qty:0,total:0,lbp:0};
+   productMap[it.productId].qty+=Number(it.qty||0);productMap[it.productId].total+=Number(it.qty||0)*Number(it.price||0);productMap[it.productId].lbp+=invoiceLineTotalLBP(it,inv);
  }));
- const rows=Object.values(productMap).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.barcode)}</small></td><td>${p.qty}</td><td>${moneyLBP(p.total*rate)}</td></tr>`).join('');
+ const rows=Object.values(productMap).map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.barcode)}</small></td><td>${p.qty}</td><td>${moneyLBP(p.lbp)}</td></tr>`).join('');
  const d=document.getElementById('reportDate')?.value||today();
  let w=window.open('','_blank');if(!w)return alert('اسمح بالنوافذ المنبثقة.');
  w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>تقرير ${d}</title><style>
@@ -1935,9 +1989,9 @@ function printDailyReport(){
  <div class="center">${esc(db.settings.seller||'بائع وتوزيع الخبز')}</div><div class="center">📊 تقرير نهاية اليوم</div>
  <div class="center">${d}</div><div class="line"></div>
  <div class="sum"><div><span>عدد الفواتير</span><b>${a.length}</b></div>
- <div><span>كاش</span><b>${moneyLBP(cash*rate)}</b></div>
- <div><span>على الحساب</span><b>${moneyLBP(credit*rate)}</b></div>
- <div class="big"><span>إجمالي المبيعات</span><b>${moneyLBP(total*rate)}</b></div>
+ <div><span>كاش</span><b>${moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment==='cash')))}</b></div>
+ <div><span>على الحساب</span><b>${moneyLBP(sumInvoiceLBP(a.filter(x=>x.payment!=='cash')))}</b></div>
+ <div class="big"><span>إجمالي المبيعات</span><b>${moneyLBP(sumInvoiceLBP(a))}</b></div>
  <div><span>المقابل بالدولار</span><b>${money(total)}</b></div></div>
  <div class="line"></div><b>الكميات المباعة</b>
  <table><thead><tr><th>المنتج</th><th>Qty</th><th>الإجمالي</th></tr></thead><tbody>${rows||'<tr><td colspan="3">لا توجد مبيعات</td></tr>'}</tbody></table>
@@ -1990,14 +2044,14 @@ function buildReceiptPages(invoice,paperWidth,fast=false,settings=db.settings){
  const dots=[384,512,576].includes(configuredDots)&&['ble','bridge'].includes(settings.printerMode)?configuredDots:(W===80?576:384);
  const scale=fast?dots/W:RECEIPT_DPI_SCALE;
  const maxPageMM=fast?Math.min(520,Math.floor(3900/scale)):RECEIPT_MAX_PAGE_MM;
- const rate=Number(settings.exchangeRate)||89500;
+ const rate=invoiceRate(invoice,settings.exchangeRate);
  const narrow=W===58, nameSize=narrow?3.2:4.8, infoSize=narrow?3.0:4.5;
  const codeSize=narrow?2.65:3.8, nameLH=fast?(narrow?4.1:5.6):(narrow?4.65:6.2), codeLH=fast?(narrow?3.15:4.5):(narrow?3.45:5.1);
  const measure=document.createElement('canvas').getContext('2d');
  const date=new Date(invoice.date);
  const dateLabel=Number.isNaN(date.getTime())?'—':date.toLocaleDateString('en-GB')+'  '+date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
  const shop=String(settings.shop||'SFF BAKERY'),seller=String(settings.seller||'بائع وتوزيع الخبز'),customer=String(invoice.customer||'زبون نقدي');
- const paid=invoice.payment==='cash',included=invoiceHasVat(invoice),vat=vatBreakdown(invoice.total,included,rate);
+ const paid=invoice.payment==='cash',included=invoiceHasVat(invoice),vat=invoiceVatBreakdown(invoice,included,rate);
  const rows=invoice.items.map(item=>{
    const product=receiptWrap(measure,item.name,body,nameSize,true);
    const code=invoiceItemCode(item);
@@ -2093,8 +2147,8 @@ function buildReceiptPages(invoice,paperWidth,fast=false,settings=db.settings){
    codes.forEach(l=>{receiptText(ctx,l,W-M,yy+codeLH/2,{size:codeSize,bold:!narrow,dir:'ltr',align:'right',color:narrow?'#444':'#000'});yy+=codeLH});
    const c=columnLayout(),nSize=narrow?3.05:4.4,cy=yy+(fast?(narrow?2.4:3.2):(narrow?3:3.8));
    receiptText(ctx,String(item.qty),c.qx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.qW-.8});
-   receiptText(ctx,receiptLBP(Number(item.price)*rate),c.px,cy,{size:nSize,bold:!narrow,align:'center',dir:'ltr',maxWidth:c.priceW-.8});
-   receiptText(ctx,receiptLBP(Number(item.price)*Number(item.qty)*rate),c.sx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.sumW-.8});
+   receiptText(ctx,receiptLBP(invoiceUnitPriceLBP(item,invoice,rate)),c.px,cy,{size:nSize,bold:!narrow,align:'center',dir:'ltr',maxWidth:c.priceW-.8});
+   receiptText(ctx,receiptLBP(invoiceLineTotalLBP(item,invoice,rate)),c.sx,cy,{size:nSize,bold:true,align:'center',dir:'ltr',maxWidth:c.sumW-.8});
    receiptRule(ctx,M,W-M,y+h-.6,narrow?.16:.25,narrow?'#999':'#000');
   });
  }
@@ -2121,7 +2175,7 @@ function buildReceiptPages(invoice,paperWidth,fast=false,settings=db.settings){
   if(narrow&&!fast){ctx.fillStyle='#f1f1f1';ctx.fillRect(M,y,body,13.5)}
   ctx.strokeStyle='#000';ctx.lineWidth=.35;ctx.strokeRect(M,y,body,totalH-1.5);
   receiptText(ctx,included?'الإجمالي TTC':'الإجمالي',W-M-2,y+(narrow?3.5:5),{size:narrow?3.35:4.8,bold:true});
-  receiptText(ctx,receiptLBP(Number(invoice.total)*rate)+' ل.ل',W/2,y+(narrow?9.2:13.5),{size:narrow?4.3:6.3,bold:true,align:'center',maxWidth:body-3});
+  receiptText(ctx,receiptLBP(invoiceLBPTotal(invoice,rate))+' ل.ل',W/2,y+(narrow?9.2:13.5),{size:narrow?4.3:6.3,bold:true,align:'center',maxWidth:body-3});
  });
  pair('المقابل بالدولار',money(invoice.total),3.2,true,5.5);
  pair('سعر الصرف',receiptLBP(rate)+' ل.ل / $1',2.85,false,5.0);
@@ -2215,15 +2269,15 @@ function printInvoice(id){
 }
 function printInvoiceSystem(x,width=receiptPaper(),fast=db.settings.printerSpeed!=='standard'){
  if(!x)return;
- const rate=Number(db.settings.exchangeRate)||89500;
- const included=invoiceHasVat(x),vat=vatBreakdown(x.total,included,rate);
+ const rate=invoiceRate(x);
+ const included=invoiceHasVat(x),vat=invoiceVatBreakdown(x,included,rate);
  const date=new Date(x.date);
  let rows=x.items.map(i=>width===80?`<tr class="product"><td colspan="3" class="name">${esc(i.name)}${invoiceItemCode(i)?'<br><span class="barcode">Item Code: '+esc(invoiceItemCode(i))+'</span>':''}<br><span class="barcode">${esc(i.barcode)}</span></td></tr><tr class="amounts">
-   <td class="qty">${i.qty}</td><td class="price">${moneyLBP(usdToLBP(i.price))}<br><small>${money(i.price)}</small></td><td class="sum">${moneyLBP(usdToLBP(i.price*i.qty))}</td></tr>`:`<tr>
+   <td class="qty">${i.qty}</td><td class="price">${moneyLBP(invoiceUnitPriceLBP(i,x,rate))}<br><small>${money(i.price)}</small></td><td class="sum">${moneyLBP(invoiceLineTotalLBP(i,x,rate))}</td></tr>`:`<tr>
    <td class="qty">${i.qty}</td>
    <td class="name">${esc(i.name)}${invoiceItemCode(i)?'<br><span class="barcode">Item Code: '+esc(invoiceItemCode(i))+'</span>':''}<br><span class="barcode">${esc(i.barcode)}</span></td>
-   <td class="price">${moneyLBP(usdToLBP(i.price))}<br><small>${money(i.price)}</small></td>
-   <td class="sum">${moneyLBP(usdToLBP(i.price*i.qty))}</td>
+   <td class="price">${moneyLBP(invoiceUnitPriceLBP(i,x,rate))}<br><small>${money(i.price)}</small></td>
+   <td class="sum">${moneyLBP(invoiceLineTotalLBP(i,x,rate))}</td>
  </tr>`).join('');
 
  let w=window.open('','_blank');
@@ -2298,9 +2352,9 @@ function printInvoiceSystem(x,width=receiptPaper(),fast=db.settings.printerSpeed
  <tbody>${rows}</tbody></table>
  <div class="totals">
    ${included?`<div><span>الصافي HT</span><b>${moneyLBP(vat.netLBP)}</b></div><div><span>VAT 11%</span><b>${moneyLBP(vat.vatLBP)}</b></div>`:''}
-   <div><span>${included?'الإجمالي TTC':'الإجمالي ل.ل'}</span><b>${moneyLBP(x.total*rate)}</b></div>
+   <div><span>${included?'الإجمالي TTC':'الإجمالي ل.ل'}</span><b>${moneyLBP(invoiceLBPTotal(x,rate))}</b></div>
    <div><span>المقابل $</span><b>${money(x.total)}</b></div>
-   <div class="grand"><span>المستحق</span><b>${moneyLBP(x.total*rate)}</b></div>
+   <div class="grand"><span>المستحق</span><b>${moneyLBP(invoiceLBPTotal(x,rate))}</b></div>
  </div>
  <div class="rate">سعر الصرف: ${rate.toLocaleString('en-US')} ل.ل / $1</div>
  <div class="center payment-state" style="font-size:${width===80?16:10}px;margin-top:5px">${x.payment==='cash'?'✓ مدفوعة نقداً':'على الحساب'}</div>
@@ -2530,11 +2584,11 @@ async function sffRasterCommands(pages,settings){
 function sffBase64(bytes){let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(str)}
 function sffBridgeText(invoice,isTest,settings){
  if(isTest)return 'SFF BAKERY\nTEST PRINT\n'+settings.paper+'\nاختبار الطباعة\n\n';
- const rate=Number(settings.exchangeRate)||89500;
+ const rate=invoiceRate(invoice,settings.exchangeRate);
  const lines=[settings.shop||'SFF BAKERY',settings.seller||'',invoice.number,invoice.date,invoice.customer||'زبون نقدي','----------------'];
- for(const item of invoice.items)lines.push(item.name+'  x '+item.qty+'  '+moneyLBP(Number(item.price)*Number(item.qty)*rate));
- if(invoiceHasVat(invoice)){const vat=vatBreakdown(invoice.total,true,rate);lines.push('HT: '+moneyLBP(vat.netLBP),'VAT 11%: '+moneyLBP(vat.vatLBP))}
- lines.push('TOTAL: '+moneyLBP(invoice.total*rate),'USD: '+money(invoice.total),invoice.payment==='cash'?'Cash':'Credit','');
+ for(const item of invoice.items)lines.push(item.name+'  x '+item.qty+'  '+moneyLBP(invoiceLineTotalLBP(item,invoice,rate)));
+ if(invoiceHasVat(invoice)){const vat=invoiceVatBreakdown(invoice,true,rate);lines.push('HT: '+moneyLBP(vat.netLBP),'VAT 11%: '+moneyLBP(vat.vatLBP))}
+ lines.push('TOTAL: '+moneyLBP(invoiceLBPTotal(invoice,rate)),'USD: '+money(invoice.total),invoice.payment==='cash'?'Cash':'Credit','');
  return lines.join('\n');
 }
 async function sffSendBridge(invoice,isTest,settings,bytes,prepared=null){
@@ -2756,9 +2810,9 @@ function renderScannerCart(){
  const list=document.getElementById('scanCartItems'),count=document.getElementById('scanCartCount'),total=document.getElementById('scanCartTotal');
  if(!list||!count||!total)return;
  count.textContent=cart.reduce((n,i)=>n+Number(i.qty),0)+' قطعة';
- const amount=cart.reduce((sum,i)=>sum+Number(i.price)*Number(i.qty),0);
- total.textContent=moneyLBP(usdToLBP(amount))+' · '+money(amount);
- list.innerHTML=cart.length?cart.map(i=>`<div class="scan-live-item"><strong>${esc(i.name)}</strong><span class="scan-qty">× ${esc(i.qty)}</span><span>${moneyLBP(usdToLBP(i.price*i.qty))}</span></div>`).join(''):'<p class="muted">امسح أول منتج لإضافته هنا.</p>';
+ const amounts=salesBreakdown(cart);
+ total.textContent=moneyLBP(amounts?.totalLBP??0)+' · '+money(amounts?.total??0);
+ list.innerHTML=cart.length?cart.map(i=>`<div class="scan-live-item"><strong>${esc(i.name)}</strong><span class="scan-qty">× ${esc(i.qty)}</span><span>${moneyLBP(saleLineLBP(i.price,i.qty))}</span></div>`).join(''):'<p class="muted">امسح أول منتج لإضافته هنا.</p>';
 }
 // A physical barcode held in the camera is counted once. Different products are accepted immediately.
 // The same product can be scanned again after at least two frames away and 650 ms without that code.
@@ -2907,7 +2961,7 @@ window.addEventListener("pagehide",storeSaleDraft);
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v37",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v38",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
