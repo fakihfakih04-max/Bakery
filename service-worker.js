@@ -1,4 +1,4 @@
-const CACHE='sff-bakery-v41-no-brand-filter-pwa-r1';
+const CACHE='sff-bakery-v42-mobile-catalog-alphabetical-pwa-r1';
 const BASE=new URL('./',self.location.href);
 const INDEX=new URL('./index.html',BASE).href;
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(p=>new URL(p,BASE).href);
