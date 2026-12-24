@@ -1,7 +1,7 @@
-const CACHE='sff-bakery-v42-mobile-catalog-alphabetical-pwa-r1';
+const CACHE='sff-bakery-v43-delivery-brand-responsive-pwa-r1';
 const BASE=new URL('./',self.location.href);
 const INDEX=new URL('./index.html',BASE).href;
-const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(p=>new URL(p,BASE).href);
+const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png?v=43','./icon-512.png?v=43','./icon-maskable-512.png?v=43'].map(p=>new URL(p,BASE).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
