@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14283b">
-<title>SFF BAKERY | V40</title>
+<title>SFF BAKERY | V41</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -357,6 +357,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
 .customer-tier-rows.shared-only .price-list-row{grid-template-columns:minmax(0,1fr)!important}
 .customer-tier-rows.shared-only .individual-price-field{display:none!important}
 @media(max-width:600px){.tier-matrix-dialog{inset:2% 2% auto;padding:12px}.tier-filters{grid-template-columns:1fr 1fr}.tier-filters label:first-child{grid-column:span 2}.tier-grid-wrap{max-height:54dvh}}
+.no-brand-quick{white-space:nowrap;min-height:42px;border:1px solid #bacbcc;font-weight:700;font-size:13px;flex:none}
+.no-brand-quick.no-brand-active{background:#176d64!important;color:#fff!important;border-color:#176d64!important}
+.sale-filters .no-brand-quick{align-self:end;justify-self:stretch}
+.stock-brand-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.stock-brand-controls label{flex:1 1 170px;min-width:0}.stock-brand-controls select{margin-bottom:0}
+.tier-no-brand{display:flex;justify-content:flex-start;margin:0 0 8px}
+@media(max-width:600px){.no-brand-quick{font-size:12px;padding-inline:10px}.stock-brand-controls .no-brand-quick{flex:0 0 auto}.tier-no-brand{margin-bottom:6px}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 </head>
@@ -406,7 +412,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
       <input id="saleSearch" placeholder="الاسم أو Item Code أو Barcode" oninput="renderSaleProducts()">
     </label>
     <div class="sale-filters">
-      <label>Brand / الماركة<select id="saleBrandFilter" onchange="changeBrandFilter('sale')"><option value="">كل الماركات</option></select></label>
+      <label>Brand / الماركة<select id="saleBrandFilter" onchange="changeBrandFilter('sale')"><option value="">كل الماركات</option></select></label><button type="button" class="light no-brand-quick" id="saleNoBrandQuick" onclick="toggleNoBrandFilter(&#39;sale&#39;)" aria-pressed="false">بدون ماركة</button>
     </div>
     <div id="saleProducts" class="sale-scroll" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px"></div>
     <div class="actions" style="margin-top:8px"><button type="button" class="light" onclick="openProductForm()">＋ تعريف صنف جديد</button></div>
@@ -441,7 +447,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
         <button class="light" onclick="downloadProductTemplate()">↓ Template</button>
       </div>
     </div>
-    <div class="product-search"><input id="pSearch" placeholder="بحث بالاسم أو Barcode أو Item Code" oninput="renderProducts()" aria-label="بحث المنتجات"><select id="productBrandFilter" onchange="changeBrandFilter('products')" aria-label="ماركة المنتج"><option value="">كل الماركات</option></select><span class="muted" id="productFiltered"></span></div>
+    <div class="product-search"><input id="pSearch" placeholder="بحث بالاسم أو Barcode أو Item Code" oninput="renderProducts()" aria-label="بحث المنتجات"><select id="productBrandFilter" onchange="changeBrandFilter('products')" aria-label="ماركة المنتج"><option value="">كل الماركات</option></select><button type="button" class="light no-brand-quick" id="productsNoBrandQuick" onclick="toggleNoBrandFilter(&#39;products&#39;)" aria-pressed="false">بدون ماركة</button><span class="muted" id="productFiltered"></span></div>
     <div id="productList"></div>
   </div>
 </section>
@@ -570,7 +576,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
       <button class="primary" onclick="openStockForm()">＋ إدخال مخزون</button>
     </div>
   </div>
-  <div class="card"><label style="margin:0">Brand / الماركة<select id="stockBrandFilter" onchange="renderInventory()"><option value="">كل الماركات</option></select></label></div>
+  <div class="card stock-brand-controls"><label style="margin:0">Brand / الماركة<select id="stockBrandFilter" onchange="renderInventory()"><option value="">كل الماركات</option></select></label><button type="button" class="light no-brand-quick" id="stockNoBrandQuick" onclick="toggleNoBrandFilter(&#39;stock&#39;)" aria-pressed="false">بدون ماركة</button></div>
   <div id="inventoryList"></div>
 </section>
 <section id="settings" class="hidden">
@@ -665,7 +671,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 10px
   <button data-page="profitReport" onclick="show('profitReport',this)"><span class="nav-icon">↗</span>تقرير الأرباح</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V40</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V41</span></div>
 </nav>
 
 <div id="modal" class="hidden"></div>
@@ -1023,6 +1029,7 @@ function applySaleCustomerPrices(ask=false){
 }
 function changeSaleCustomer(){const ok=applySaleCustomerPrices(false);storeSaleDraft();return ok}
 function renderSaleProducts(){
+  syncNoBrandQuickFilter('sale');
   const q=normalizeBarcode(document.getElementById('saleSearch')?.value||'').toLowerCase(),brand=document.getElementById('saleBrandFilter')?.value||'';
   const c=selectedSaleCustomer();renderSalePriceListInfo();
   const arr=db.products.filter(p=>matchesBrand(p,brand)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)||brandKey(p.brand).includes(q)));
@@ -1319,11 +1326,32 @@ function addBrandFromProduct(){
  select.value=option.value;
 }
 function selectAvailable(el,value){if(el)el.value=Array.from(el.options).some(o=>o.value===String(value??''))?String(value??''):''}
+function noBrandFilterId(page){
+ return ({products:'productBrandFilter',sale:'saleBrandFilter',stock:'stockBrandFilter',tier:'tierBrand'})[page]||'';
+}
+function syncNoBrandQuickFilter(page,count=null){
+ const el=document.getElementById(noBrandFilterId(page)),button=document.getElementById(page+'NoBrandQuick');
+ if(!el||!button)return;
+ const n=count===null?db.products.filter(p=>productBrandFilterValue(p)==='none').length:count,active=el.value==='none';
+ button.textContent='بدون ماركة ('+n+')';button.setAttribute('aria-pressed',String(active));
+ button.classList.toggle('no-brand-active',active);
+ button.title=active?'إلغاء فلتر بدون ماركة':'عرض الأصناف التي لا تحمل ماركة';
+}
+function toggleNoBrandFilter(page){
+ const el=document.getElementById(noBrandFilterId(page));if(!el)return;
+ el.value=el.value==='none'?'':'none';
+ if(page==='sale'||page==='products')changeBrandFilter(page);
+ else if(page==='stock')renderInventory();
+ else if(page==='tier')renderTierPriceEditor();
+ syncNoBrandQuickFilter(page);
+}
 function updateBrandFilters(){
  for(const id of ['productBrandFilter','saleBrandFilter','stockBrandFilter','profitBrandFilter']){
    const el=document.getElementById(id);if(!el)continue;
    const previous=el.value;el.innerHTML=brandFilterOptions(id==='profitBrandFilter');selectAvailable(el,previous);
  }
+ const count=db.products.filter(p=>productBrandFilterValue(p)==='none').length;
+ for(const page of ['products','sale','stock','tier'])syncNoBrandQuickFilter(page,count);
 }
 function changeBrandFilter(page){
  if(page==='sale'){renderSaleProducts();storeSaleDraft()}else renderProducts();
@@ -1331,6 +1359,7 @@ function changeBrandFilter(page){
 function restoreSaleFilters(brand){
  const b=document.getElementById('saleBrandFilter');
  if(b){b.innerHTML=brandFilterOptions();selectAvailable(b,brand)}
+ syncNoBrandQuickFilter('sale');
 }
 function saveNextDatabase(next){
  try{return commitBakeryData(next)}
@@ -1374,6 +1403,7 @@ async function chooseProductPhoto(input){
  finally{if(url)URL.revokeObjectURL(url);if(ver===productPhotoVersion&&save.isConnected)save.disabled=false;input.value=''}
 }
 function renderProducts(){
+ syncNoBrandQuickFilter('products');
  const q=(pSearch.value||'').trim().toLowerCase(),brand=document.getElementById('productBrandFilter')?.value||'';
  const arr=db.products.filter(p=>matchesBrand(p,brand)&&(p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)||brandKey(p.brand).includes(q)));
  document.getElementById('productTotal').textContent=db.products.length+' منتج';
@@ -1481,7 +1511,7 @@ function deleteProduct(id){if(confirm('حذف المنتج؟')){db.products=db.p
 let tierPriceEditor=null;
 function openTierPriceEditor(){
  tierPriceEditor={currency:'LBP',rate:productPriceRate(),changes:new Map(),invalid:new Set()};
- modal.innerHTML='<div class="card tier-matrix-dialog" role="dialog" aria-modal="true" aria-label="Price codes"><div class="section-heading"><h3>Price Lists / مستويات الأسعار</h3><button type="button" class="light" onclick="closeTierPriceEditor()">إغلاق</button></div><p class="muted">عدّل الأسعار لكل الأصناف واحفظ مرة واحدة. السعر الفارغ في جملة لجملة أو سعر خاص يستخدم سعر الجملة. الزبائن تسحب السعر بحسب الكود المحفوظ لديهم.</p><div class="tier-filters"><label>بحث<input id="tierSearch" placeholder="الاسم أو Barcode أو Item Code" oninput="renderTierPriceEditor()"></label><label>Brand<select id="tierBrand" onchange="renderTierPriceEditor()">'+brandFilterOptions()+'</select></label><label>العملة<select id="tierCurrency" onchange="setTierCurrency(this.value)"><option value="LBP">LBP ل.ل</option><option value="USD">USD $</option></select></label></div><div class="tier-grid-wrap"><table class="product-table tier-grid"><thead><tr><th>الصنف</th><th>جملة · الافتراضي</th><th>جملة لجملة</th><th>سعر خاص</th></tr></thead><tbody id="tierGridRows"></tbody></table></div><div class="actions"><span id="tierChanged" class="muted"></span><button type="button" class="primary" onclick="saveTierPriceEditor()">حفظ كل الأسعار</button></div></div><div class="tier-overlay" onclick="closeTierPriceEditor()"></div>';
+ modal.innerHTML='<div class="card tier-matrix-dialog" role="dialog" aria-modal="true" aria-label="Price codes"><div class="section-heading"><h3>Price Lists / مستويات الأسعار</h3><button type="button" class="light" onclick="closeTierPriceEditor()">إغلاق</button></div><p class="muted">عدّل الأسعار لكل الأصناف واحفظ مرة واحدة. السعر الفارغ في جملة لجملة أو سعر خاص يستخدم سعر الجملة. الزبائن تسحب السعر بحسب الكود المحفوظ لديهم.</p><div class="tier-filters"><label>بحث<input id="tierSearch" placeholder="الاسم أو Barcode أو Item Code" oninput="renderTierPriceEditor()"></label><label>Brand<select id="tierBrand" onchange="renderTierPriceEditor()">'+brandFilterOptions()+'</select></label><label>العملة<select id="tierCurrency" onchange="setTierCurrency(this.value)"><option value="LBP">LBP ل.ل</option><option value="USD">USD $</option></select></label></div><div class="tier-no-brand"><button type="button" class="light no-brand-quick" id="tierNoBrandQuick" onclick="toggleNoBrandFilter(&#39;tier&#39;)" aria-pressed="false">بدون ماركة</button></div><div class="tier-grid-wrap"><table class="product-table tier-grid"><thead><tr><th>الصنف</th><th>جملة · الافتراضي</th><th>جملة لجملة</th><th>سعر خاص</th></tr></thead><tbody id="tierGridRows"></tbody></table></div><div class="actions"><span id="tierChanged" class="muted"></span><button type="button" class="primary" onclick="saveTierPriceEditor()">حفظ كل الأسعار</button></div></div><div class="tier-overlay" onclick="closeTierPriceEditor()"></div>';
  modal.classList.remove('hidden');renderTierPriceEditor();
 }
 function closeTierPriceEditor(){
@@ -1494,6 +1524,7 @@ function getTierDraftValue(p,field){
 }
 function renderTierPriceEditor(){
  const e=tierPriceEditor;if(!e)return;
+ syncNoBrandQuickFilter('tier');
  const q=itemCodeKey(document.getElementById('tierSearch').value),brand=document.getElementById('tierBrand').value;
  const rows=db.products.filter(p=>matchesBrand(p,brand)&&(!q||itemCodeKey(p.name+' '+p.barcode+' '+(p.code||'')+' '+(p.brand||'')).includes(q)));
  const toDisplay=n=>validListPrice(n)?e.currency==='LBP'?String(Math.round(n*e.rate)):String(n):'';
@@ -1621,6 +1652,7 @@ function saveCustomerPriceList(){
 }
 
 function renderInventory(){
+ syncNoBrandQuickFilter('stock');
  const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
  const brand=document.getElementById('stockBrandFilter')?.value||'';
  const arr=db.products.filter(p=>matchesBrand(p,brand)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode).toLowerCase().includes(q)||itemCodeKey(p.code).includes(q)));
@@ -3178,7 +3210,7 @@ window.addEventListener("pagehide",storeSaleDraft);
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v40",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v41",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -3536,6 +3568,9 @@ window.addEventListener("pagehide",storeSaleDraft);
    for(const id of blank){const e=find(id);if(e)e.textContent=''}
    for(const id of ['modal','scannerOverlay','productStatus','portableConflictBanner','portableWarning','saleStatus']){const e=find(id);if(e){e.classList.add('hidden');if(id==='productStatus')e.textContent=''}}
    for(const id of ['productBrandFilter','saleBrandFilter','stockBrandFilter','profitBrandFilter']){const e=find(id);if(e)e.innerHTML='<option value="">كل الماركات</option>'}
+   for(const id of ['productsNoBrandQuick','saleNoBrandQuick','stockNoBrandQuick']){
+    const b=find(id);if(b){b.textContent='بدون ماركة';b.setAttribute('aria-pressed','false');b.classList.remove('no-brand-active');b.removeAttribute('title')}
+   }
    const cartTable=find('cartTable');if(cartTable){cartTable.classList.add('hidden');const tbody=cartTable.querySelector('tbody');if(tbody)tbody.textContent=''}
    find('cartEmpty')?.classList.remove('hidden');
    find('cartPriceHint')?.classList.add('hidden');
