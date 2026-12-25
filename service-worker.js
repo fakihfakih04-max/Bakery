@@ -1,4 +1,4 @@
-const CACHE='sff-bakery-v43-delivery-brand-responsive-pwa-r1';
+const CACHE='sff-bakery-v44-stock-value-pwa-r1';
 const BASE=new URL('./',self.location.href);
 const INDEX=new URL('./index.html',BASE).href;
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png?v=43','./icon-512.png?v=43','./icon-maskable-512.png?v=43'].map(p=>new URL(p,BASE).href);

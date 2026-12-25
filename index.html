@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#073f3b">
-<title>SFF BAKERY | V43</title>
+<title>SFF BAKERY | V44</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SFF BAKERY">
 <meta name="mobile-web-app-capable" content="yes">
@@ -625,6 +625,16 @@ table td{border-color:#e3ede7}
 
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
+<style>
+/* V44: inventory valuation only. Existing inventory filters and quantities stay intact. */
+#inventory .inventory-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+#inventory .inv-cost-stat{padding:12px;border:1px solid #d3e9de;border-radius:12px;background:#eef8f3}
+#inventory .inv-cost-stat b{font-size:clamp(19px,2.2vw,27px);color:var(--accent);overflow-wrap:anywhere}
+#inventory .inv-cost-stat small{display:block;margin-top:4px;overflow-wrap:anywhere}
+#inventory .inv-cost-stat small[hidden]{display:none}
+#inventory .inv-cost-note{font-size:11px;color:#985f16;line-height:1.5}
+@media(min-width:1000px){#inventory .inventory-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 <header class="top">
@@ -827,10 +837,11 @@ table td{border-color:#e3ede7}
 <section id="inventory" class="hidden">
   <div class="card">
     <h3>📦 مخزون الخبز</h3>
-    <div class="grid">
+    <div class="grid inventory-summary">
       <div class="stat"><span class="muted">عدد المنتجات</span><b id="invProducts">0</b></div>
       <div class="stat"><span class="muted">إجمالي الكمية</span><b id="invQty">0</b></div>
       <div class="stat"><span class="muted">منخفض المخزون</span><b id="invLow">0</b></div>
+      <div class="stat inv-cost-stat"><span class="muted" id="invCostLabel">قيمة المخزون بالكلفة</span><b id="invCostUSD" dir="ltr">$0.00</b><small id="invCostLBP" dir="rtl">0 ل.ل</small><small id="invCostNote" class="inv-cost-note" hidden></small></div>
     </div>
     <div class="row">
       <input id="stockSearch" placeholder="الاسم أو Barcode أو Item Code" oninput="renderInventory()">
@@ -932,7 +943,7 @@ table td{border-color:#e3ede7}
   <button data-page="profitReport" onclick="show('profitReport',this)"><span class="nav-icon">↗</span>تقرير الأرباح</button>
   <button data-page="dailyReport" onclick="show('dailyReport',this)"><span class="nav-icon">📊</span>تقرير نهاية اليوم</button>
   <button data-page="settings" onclick="show('settings',this)"><span class="nav-icon">⚙</span>الإعدادات</button>
-  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V43</span></div>
+  <div class="nav-foot"><span>تعمل بدون إنترنت</span><span class="version">V44</span></div>
 </nav>
 
 <div id="mobileQtyOverlay" class="mobile-sale-qty hidden" role="dialog" aria-modal="true" aria-label="تحديد الكمية" onclick="if(event.target===this)closeMobileQuantity()">
@@ -2004,6 +2015,38 @@ function saveCustomerPriceList(){
  closeModal();renderCustomers();fillCustomers();renderSaleProducts();alert('تم حفظ Price List للزبون '+c.name+' ✅');return true;
 }
 
+// Current stock value at the saved USD unit cost (not sale prices). No sales rounding.
+function stockCostSummary(products,rate){
+ let totalUSD=0,known=0,missing=0,negative=0,invalid=0;
+ for(const p of products){
+  const qty=Number(p.stock||0);
+  if(!Number.isFinite(qty)){invalid++;continue}
+  if(qty===0)continue;
+  if(qty<0)negative++;
+  const cost=productCostUSD(p);
+  if(cost===null){missing++;continue}
+  const value=qty*cost;
+  if(!Number.isFinite(value)||!Number.isFinite(totalUSD+value)){invalid++;continue}
+  totalUSD+=value;known++;
+ }
+ const totalLBP=totalUSD*rate;
+ const unavailable=(!known&&(missing+invalid)>0)||!Number.isFinite(totalLBP);
+ return {totalUSD,totalLBP,known,missing,negative,invalid,unavailable};
+}
+function renderStockCostSummary(){
+ const v=stockCostSummary(db.products,productPriceRate());
+ const byId=id=>document.getElementById(id);
+ byId('invCostLabel').textContent=v.missing||v.invalid?'قيمة المخزون بالكلفة (جزئية)':'قيمة المخزون بالكلفة';
+ byId('invCostUSD').textContent=v.unavailable?'—':money(v.totalUSD);
+ byId('invCostLBP').textContent=v.unavailable?'غير متوفر':moneyLBP(v.totalLBP);
+ const notes=[];
+ if(v.missing)notes.push(v.missing+' صنف برصيد غير صفري بلا كلفة');
+ if(v.invalid)notes.push(v.invalid+' صنف ببيانات غير صالحة');
+ if(v.negative)notes.push('يشمل '+v.negative+' صنف برصيد سالب');
+ const note=byId('invCostNote');
+ note.textContent=notes.join(' · ');note.hidden=!notes.length;
+}
+
 function renderInventory(){
  syncNoBrandQuickFilter('stock');
  const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
@@ -2013,6 +2056,7 @@ function renderInventory(){
  invProducts.textContent=db.products.length;
  invQty.textContent=db.products.reduce((s,p)=>s+Number(p.stock||0),0);
  invLow.textContent=low.length;
+ renderStockCostSummary();
 
  inventoryList.innerHTML=arr.map(p=>{
    const qty=Number(p.stock||0), min=Number(p.minStock||0), isLow=qty<=min;
@@ -3563,7 +3607,7 @@ window.addEventListener("pagehide",storeSaleDraft);
 
   // Backup / Restore
   window.sffBackup=function(){
-    const payload={app:"SFF BAKERY",version:"v43",exportedAt:new Date().toISOString(),data:db};
+    const payload={app:"SFF BAKERY",version:"v44",exportedAt:new Date().toISOString(),data:db};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob), a=document.createElement("a"), d=new Date();
     const p=n=>String(n).padStart(2,"0");
